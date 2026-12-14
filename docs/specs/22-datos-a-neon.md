@@ -1,6 +1,6 @@
 # SPEC 22 — Datos a Neon (Supabase Auth sigue vivo)
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 >
 > **Depende de:** SPEC 04 (cimientos BD), SPEC 06 (leaderboard), SPEC 16 (autenticación), SPEC 18 (solo logueados puntúan), SPEC 19 (perfil y borrar cuenta), SPEC 26 (auth, guardado y contacto en Angular), SPEC 28 (producción = Angular), SPEC 29 (retirada de Next)
 > **Fecha:** 2026-12-11
@@ -236,16 +236,16 @@ El cliente Neon falso es una función de plantilla (`(strings, ...values) => row
 
 ## Criterios de aceptación
 
-- [ ] Ninguna lectura/escritura de `games`, `scores` o `profiles` usa `supabase-js` (`grep` de `.from(` y `.rpc(` en `src/server/` sin specs vacío).
-- [ ] El navegador no contiene `DATABASE_URL` ni la cadena de Neon (`npm run check:secret-client` tras `npm run build`).
-- [ ] La app usa el rol `arcade_app`, que no puede borrar `games` ni modificar `scores.score`.
-- [ ] `POST /api/scores` sin sesión → 401 y no inserta; con sesión usa `user_id` y `player_name` del servidor e ignora lo que mande el cliente.
-- [ ] Los 5 juegos, mejores puntuaciones y rankings se ven igual que antes de la migración (home, biblioteca, detalle, salón de la fama).
-- [ ] Los conteos de `games`, `profiles` y `scores` en Neon coinciden con los de Supabase tras la importación.
-- [ ] Registro, login (email y usuario), cambio de username (sincroniza `scores.player_name`) y eliminar cuenta funcionan; borrar cuenta elimina datos en Neon y el usuario en Supabase.
-- [ ] Un usuario nuevo obtiene `profiles` en su primera petición con sesión, con username válido (`^[A-Z0-9_]{3,10}$`).
-- [ ] Los endpoints `GET /api/*` mantienen forma y códigos de respuesta (200/400/404/500).
-- [ ] `ng build && ng test --watch=false && ng lint` limpios; cobertura ≥80 % en las piezas nuevas de `src/server/`; `CLAUDE.md`, `README.md` y runbook actualizados.
+- [x] Ninguna lectura/escritura de `games`, `scores` o `profiles` usa `supabase-js` (`grep` de `.from(` y `.rpc(` en `src/server/` sin specs vacío).
+- [x] El navegador no contiene `DATABASE_URL` ni la cadena de Neon (`npm run check:secret-client` tras `npm run build`).
+- [x] La app usa el rol `arcade_app`, que no puede borrar `games` ni modificar `scores.score`.
+- [x] `POST /api/scores` sin sesión → 401 y no inserta; con sesión usa `user_id` y `player_name` del servidor e ignora lo que mande el cliente.
+- [x] Los 5 juegos, mejores puntuaciones y rankings se ven igual que antes de la migración (home, biblioteca, detalle, salón de la fama).
+- [x] Los conteos de `games`, `profiles` y `scores` en Neon coinciden con los de Supabase tras la importación.
+- [x] Registro, login (email y usuario), cambio de username (sincroniza `scores.player_name`) y eliminar cuenta funcionan; borrar cuenta elimina datos en Neon y el usuario en Supabase.
+- [x] Un usuario nuevo obtiene `profiles` en su primera petición con sesión, con username válido (`^[A-Z0-9_]{3,10}$`).
+- [x] Los endpoints `GET /api/*` mantienen forma y códigos de respuesta (200/400/404/500).
+- [x] `ng build && ng test --watch=false && ng lint` limpios; cobertura ≥80 % en las piezas nuevas de `src/server/`; `CLAUDE.md`, `README.md` y runbook actualizados.
 
 ---
 
