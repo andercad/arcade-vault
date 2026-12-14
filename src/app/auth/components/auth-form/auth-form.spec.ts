@@ -317,6 +317,42 @@ describe('AuthFormComponent', () => {
     });
   });
 
+  describe('puntuación pendiente del invitado', () => {
+    const notice = () => el.querySelector('.pending-score-notice');
+
+    beforeEach(() => sessionStorage.clear());
+    afterEach(() => sessionStorage.clear());
+
+    it('con pendiente muestra el aviso como estado, con puntos formateados y juego', () => {
+      sessionStorage.setItem(
+        'av_pending_score',
+        JSON.stringify({
+          v: 1,
+          gameId: 'asteroids',
+          gameTitle: 'Asteroids',
+          score: 12340,
+          endedAt: '2026-12-14T10:00:00.000Z',
+        }),
+      );
+      setup();
+      expect(notice()?.getAttribute('role')).toBe('status');
+      expect(notice()?.textContent?.trim()).toBe(
+        `TIENES ${(12340).toLocaleString('es-ES')} PTS EN ASTEROIDS PENDIENTES · SE GUARDARÁN AL ENTRAR`,
+      );
+    });
+
+    it('sin pendiente no aparece', () => {
+      setup();
+      expect(notice()).toBeNull();
+    });
+
+    it('una pendiente inválida no aparece', () => {
+      sessionStorage.setItem('av_pending_score', '{roto');
+      setup();
+      expect(notice()).toBeNull();
+    });
+  });
+
   describe('avisos iniciales', () => {
     it('initialError se muestra como alerta', () => {
       setup({ initialError: 'Fallo OAuth' });

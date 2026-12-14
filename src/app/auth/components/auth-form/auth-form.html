@@ -34,6 +34,10 @@
         </button>
       </div>
 
+      @if (pendingScoreNotice(); as text) {
+        <div class="pending-score-notice mono" role="status">{{ text }}</div>
+      }
+
       <form novalidate (submit)="submit($event)">
         @if (error(); as message) {
           <div id="auth-error" class="terminal-error" role="alert">{{ message }}</div>
