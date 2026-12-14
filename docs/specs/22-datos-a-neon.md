@@ -23,7 +23,8 @@ Esta spec sustituye a la versión original, escrita para la app Next (Server Act
 
 **Dentro:**
 
-- Proyecto Neon (dev) con el esquema equivalente a `games`, `scores`, `profiles` y la vista `game_stats`, en `docs/neon/migrations/NNNN_*.sql` (baseline `0001_schema.sql` consolidado con el seed de los 5 juegos, y `0002_rol_app.sql`).
+- Entorno dev = **rama `develop`** del proyecto Neon (`br-shy-butterfly-bh290qvr`). La rama `production` (la predeterminada, `br-mute-resonance-bh5ecsgs`) es solo de prod: Claude no la toca (ver Decisiones).
+- Rama `develop` con el esquema equivalente a `games`, `scores`, `profiles` y la vista `game_stats`, en `docs/neon/migrations/NNNN_*.sql` (baseline `0001_schema.sql` consolidado con el seed de los 5 juegos, y `0002_rol_app.sql`).
 - Cliente de BD en `src/server/db.ts` (`@neondatabase/serverless`, `neon()` por HTTP, variable `DATABASE_URL`), inyectado en los routers como ya se hace con los clientes de Supabase.
 - Rol de BD limitado `arcade_app` (solo los permisos que usa la app); `DATABASE_URL` apunta a ese rol (cadena _pooled_).
 - Tipos de filas escritos a mano en `src/lib/db-types.ts` (`GameRow`, `StatsRow`, `ScoreRow` de BD, `ProfileRow`); `toGame` de `src/lib/games.ts` pasa a usarlos. `src/lib/supabase/database.types.ts` queda congelado (lo sigue usando `DbClient`) hasta la SPEC 23.
@@ -149,7 +150,7 @@ Sin capas nuevas: SQL directo en cada router (3 tablas). Los routers reciben `Db
      - Crear el proyecto Neon (dev) y añadir el MCP de Neon a `.mcp.json`.
      - Crear `docs/neon/migrations/0001_schema.sql` (tablas, checks, índices, vista `game_stats`, seed de los 5 juegos con `cat`/`color` de `CATEGORY_COLOR`, copiado de las migraciones `0003`–`0009`).
      - Crear `docs/neon/migrations/0002_rol_app.sql` (rol `arcade_app` y grants).
-     - Aplicar ambas con el MCP de Neon.
+     - Aplicar ambas con el MCP de Neon **sobre la rama `develop`**, pasando siempre `branch_id` `br-shy-butterfly-bh290qvr` (sin él, el MCP usa `production`).
      - Añadir `DATABASE_URL=` a `.env.example`; el usuario pone el valor real en su `.env` (nunca en el chat).
    - **Verificaciones:**
      - `select count(*) from games` = 5.
@@ -195,7 +196,8 @@ Sin capas nuevas: SQL directo en cada router (3 tablas). Los routers reciben `Db
 5. **Migrar datos dev.**
    - **Acciones:**
      - Exportar `games`, `profiles` y `scores` de Supabase con el MCP de Supabase (`select`) y generar `insert`s.
-     - Importarlos a Neon en una transacción, conservando `id`, `created_at` y `user_id`.
+     - Importarlos a la rama `develop` de Neon (`branch_id` `br-shy-butterfly-bh290qvr`, nunca `production`) en una transacción, conservando `id`, `created_at` y `user_id`.
+     - Si `develop` ya tiene datos de prueba que chocan con el origen (p. ej. un perfil perezoso con el mismo `id`), limpiarlos antes en la misma transacción.
    - **Verificaciones:**
      - `count(*)` de `games`, `profiles` y `scores` coincide origen/destino.
      - Top 12 de cada juego idéntico entre Supabase y `/api/games/:id/scores?limit=12`.
@@ -262,6 +264,8 @@ El cliente Neon falso es una función de plantilla (`(strings, ...values) => row
 - **Sí:** `scores.user_id` con FK a `profiles` y `on delete cascade`. Razón: mantiene el comportamiento de la SPEC 18.
 - **Sí:** tipos de fila a mano y `database.types.ts` congelado hasta la SPEC 23. Razón: `DbClient` de auth aún lo usa; la SPEC 23 lo elimina con Supabase.
 - **No:** migrar `docs/supabase/migrations/` una a una. Razón: baseline consolidado; el historial queda congelado.
+- **Sí:** dev usa siempre la rama `develop` de Neon y el MCP lleva `branch_id` explícito en cada llamada. Razón: la rama predeterminada del proyecto es `production`; omitir `branch_id` apuntaría a ella por error.
+- **Sí:** `DATABASE_URL` del `.env` local apunta a la rama `develop` (rol `arcade_app`); la de `production` solo se configura a mano en Vercel con el runbook. Razón: evitar mezclar entornos.
 - **Sí:** prod a mano con runbook. Razón: Claude solo tiene acceso MCP a dev (regla existente).
 - **No:** tope de puntuación por juego. Razón: fuera de alcance; el CHECK (0–1.000.000) y el recorte se mantienen.
 
@@ -275,6 +279,7 @@ El cliente Neon falso es una función de plantilla (`(strings, ...values) => row
 | Dos fuentes de verdad (usuario en Supabase, perfil en Neon) divergen | `ensureProfile` idempotente; borrado en ambos; la SPEC 23 unifica.                                                                          |
 | Carrera al crear perfil (dos peticiones a la vez)                    | `insert … on conflict (id) do nothing` y relectura; índice único de `username` con reintento de sufijo.                                     |
 | `security-auditor` y su regla siguen centrados en RLS de Supabase    | Aceptado hasta la SPEC 23; el checklist de seguridad documenta la nueva frontera y se revisa a mano.                                        |
+| Operar por error sobre la rama `production` de Neon                  | `branch_id` de `develop` explícito en toda llamada MCP; verificar `current_database()`/ramas antes de escribir; prod solo con el runbook.   |
 | Latencia de _cold start_ de Neon (scale to zero)                     | Cadena _pooled_; aceptado en dev; en prod se revisa la suspensión.                                                                          |
 | Importación pierde filas o duplica                                   | Conteos y top 12 comparados en el paso 5; importar en transacción.                                                                          |
 | Username de `profiles` colisiona al importar                         | Importar conservando los `username` existentes (ya únicos en origen).                                                                       |
