@@ -42,11 +42,11 @@ describe('ensureProfile', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('crea el perfil con el username de user_metadata', async () => {
+  it('crea el perfil con el name de Neon Auth', async () => {
     const calls: Call[] = [];
     const db = fakeDb([[], [{ username: 'ANDER' }]], calls);
     const name = await ensureProfile(db, 'u1', {
-      metadata: { username: 'Ander', full_name: 'Otro' },
+      name: 'Ander',
       email: 'x@y.z',
     });
     expect(name).toBe('ANDER');
@@ -54,10 +54,17 @@ describe('ensureProfile', () => {
     expect(calls[1].values).toEqual(['u1', 'ANDER']);
   });
 
-  it('usa la parte local del email si no hay metadatos', async () => {
+  it('usa la parte local del email si no hay name', async () => {
     const calls: Call[] = [];
     const db = fakeDb([[], [{ username: 'JUAN' }]], calls);
     await ensureProfile(db, 'u1', { email: 'juan@correo.com' });
+    expect(calls[1].values).toEqual(['u1', 'JUAN']);
+  });
+
+  it('name vacío cae a la parte local del email', async () => {
+    const calls: Call[] = [];
+    const db = fakeDb([[], [{ username: 'JUAN' }]], calls);
+    await ensureProfile(db, 'u1', { name: '', email: 'juan@correo.com' });
     expect(calls[1].values).toEqual(['u1', 'JUAN']);
   });
 
@@ -71,7 +78,7 @@ describe('ensureProfile', () => {
   it('reintenta con sufijo numérico ante 23505 (recortando la base)', async () => {
     const calls: Call[] = [];
     const db = fakeDb([[], unique, unique, [{ username: 'ABCDEFGHI3' }]], calls);
-    const name = await ensureProfile(db, 'u1', { metadata: { username: 'abcdefghij' } });
+    const name = await ensureProfile(db, 'u1', { name: 'abcdefghij' });
     expect(name).toBe('ABCDEFGHI3');
     expect(calls.map((c) => c.values[1]).slice(1)).toEqual([
       'ABCDEFGHIJ',

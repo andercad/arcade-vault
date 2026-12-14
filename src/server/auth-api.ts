@@ -14,12 +14,15 @@ import {
   updatePasswordError,
 } from '@/lib/auth-errors';
 import type { DbFactory } from './db';
+import type { AuthProviderFactory } from './neon-auth';
 import { resolveSessionUser } from './session';
 import type { DbClient } from './supabase';
 
 /** Dependencias del router de auth; los clientes se inyectan para poder probarlo. */
 export interface AuthDeps {
-  /** Cliente con la sesión de las cookies de la petición (clave publicable). */
+  /** Neon Auth (SPEC 23): sesión de la petición; `me` y `sign-out` ya lo usan (pasos 3-4). */
+  authProvider: AuthProviderFactory;
+  /** Transitorio hasta el paso 4: cliente con la sesión de las cookies de la petición (clave publicable). */
   sessionClient: (req: Request, res: Response) => DbClient | null;
   /** Clave secreta + IP del jugador: SOLO para `auth.*` de sign-up/sign-in (SPEC 17). */
   authClient: (req: Request, res: Response) => DbClient;
@@ -98,8 +101,8 @@ export function createAuthRouter(deps: AuthDeps): Router {
   router.get('/me', async (req, res) => {
     res.setHeader('Cache-Control', 'private, no-store');
     try {
-      const supabase = deps.sessionClient(req, res);
-      res.json({ user: supabase ? await resolveSessionUser(supabase, deps.getDb) : null });
+      const auth = deps.authProvider(req, res);
+      res.json({ user: auth ? await resolveSessionUser(auth, deps.getDb) : null });
     } catch {
       fail(res, 500, 'read_failed');
     }
@@ -173,7 +176,9 @@ export function createAuthRouter(deps: AuthDeps): Router {
   // POST /api/auth/sign-out → 204 (borra las cookies de sesión)
   router.post('/sign-out', async (req, res) => {
     try {
-      await deps.sessionClient(req, res)?.auth.signOut();
+      const { error } = (await deps.authProvider(req, res)?.signOut()) ?? { error: null };
+      // La cookie del BFF ya está borrada; el fallo de Neon Auth solo se registra.
+      if (error) console.error('[auth] Error en signOut:', error);
       res.status(204).end();
     } catch (error) {
       console.error('[auth] Error en signOut:', error);

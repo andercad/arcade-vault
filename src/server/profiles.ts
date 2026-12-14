@@ -1,10 +1,10 @@
 import type { Db } from './db';
 
-/** Datos del usuario de Supabase Auth con los que derivar su username inicial. */
+/** Datos del usuario de Neon Auth con los que derivar su username inicial. */
 export interface ProfileHints {
-  /** `user_metadata` de los claims (registro: `username`; OAuth: `user_name`, `full_name`…). */
-  metadata?: Record<string, unknown>;
-  /** Email de los claims; su parte local es el último recurso. */
+  /** `name` del usuario: el username elegido en el registro o el nombre del proveedor OAuth. */
+  name?: string;
+  /** Email del usuario; su parte local es el último recurso. */
   email?: string;
 }
 
@@ -12,8 +12,6 @@ export interface ProfileHints {
 const MAX_ATTEMPTS = 50;
 const MAX_LENGTH = 10;
 const FALLBACK = 'PLAYER';
-/** Claves de `user_metadata` por orden de preferencia (paridad con el trigger `0010`). */
-const METADATA_KEYS = ['username', 'user_name', 'preferred_username', 'full_name', 'name'];
 
 /**
  * Base del username: quita acentos, pasa a mayúsculas, deja `[A-Z0-9_]` y recorta a 10.
@@ -37,11 +35,7 @@ function candidate(base: string, n: number): string {
 }
 
 function rawName(hints: ProfileHints): string {
-  for (const key of METADATA_KEYS) {
-    const value = hints.metadata?.[key];
-    if (typeof value === 'string' && value) return value;
-  }
-  return (hints.email ?? '').split('@')[0] ?? '';
+  return hints.name || (hints.email ?? '').split('@')[0] || '';
 }
 
 function isUniqueViolation(error: unknown): boolean {

@@ -3,14 +3,18 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createAuthRouter } from './auth-api';
 import type { Db } from './db';
+import type { AuthProvider, AuthUser } from './neon-auth';
 import type { DbClient } from './supabase';
 
 type Err = { code?: string } | null;
 
 /** Estado configurable de los clientes falsos y registro de las llamadas. */
 interface Fakes {
-  claims: Record<string, unknown> | null;
-  claimsFails: boolean;
+  /** Usuario de la sesión de Neon Auth (null = sin sesión). */
+  user: Partial<AuthUser> | null;
+  sessionFails: boolean;
+  /** La cuenta tiene identidad `credential`. */
+  credential: boolean;
   profileTaken: boolean;
   lookupError: boolean;
   /** Fila de `profiles` para usuario → id (null = no existe). */
@@ -34,8 +38,9 @@ interface Fakes {
 }
 
 const fresh = (): Fakes => ({
-  claims: null,
-  claimsFails: false,
+  user: null,
+  sessionFails: false,
+  credential: false,
   profileTaken: false,
   lookupError: false,
   profileId: 'u9',
@@ -63,14 +68,6 @@ describe('createAuthRouter', () => {
 
   const sessionClient = {
     auth: {
-      getClaims: () =>
-        f.claimsFails
-          ? Promise.reject(new Error('boom'))
-          : Promise.resolve({ data: f.claims ? { claims: f.claims } : null }),
-      signOut: () => {
-        f.signOutCalled++;
-        return Promise.resolve({ error: null });
-      },
       resetPasswordForEmail: (...args: unknown[]) => {
         f.calls.reset.push(args);
         return Promise.resolve(f.reset);
@@ -85,6 +82,23 @@ describe('createAuthRouter', () => {
       },
     },
   } as unknown as DbClient;
+
+  /** Neon Auth falso: sesión configurable y registro de `signOut`. */
+  const authProvider: AuthProvider = {
+    getSession: () =>
+      f.sessionFails
+        ? Promise.reject(new Error('boom'))
+        : Promise.resolve({
+            data: f.user
+              ? { id: 'u1', email: '', name: '', image: null, emailVerified: true, ...f.user }
+              : null,
+            error: null,
+          }),
+    signOut: () => {
+      f.signOutCalled++;
+      return Promise.resolve({ data: null, error: null });
+    },
+  };
 
   const authClient = {
     auth: {
@@ -117,6 +131,9 @@ describe('createAuthRouter', () => {
     if (f.lookupError) return Promise.reject(new Error('db down'));
     if (text.startsWith('select username from profiles'))
       return Promise.resolve([{ username: 'ANDER' }]);
+    if (text.startsWith('select 1 from neon_auth.account')) {
+      return Promise.resolve(f.credential ? [{ '?column?': 1 }] : []);
+    }
     if (text.startsWith('select 1 from profiles')) {
       return Promise.resolve(f.profileTaken ? [{ '?column?': 1 }] : []);
     }
@@ -132,6 +149,7 @@ describe('createAuthRouter', () => {
       '/api/auth',
       express.json(),
       createAuthRouter({
+        authProvider: () => (f.sessionNull ? null : authProvider),
         sessionClient: () => (f.sessionNull ? null : sessionClient),
         authClient: () => {
           f.authClientUsed++;
@@ -172,7 +190,8 @@ describe('createAuthRouter', () => {
     });
 
     it('con sesión → el usuario', async () => {
-      f.claims = { sub: 'u1', app_metadata: { providers: ['email'] } };
+      f.user = { id: 'u1', name: 'Ander' };
+      f.credential = true;
       f.profileTaken = true;
       const body = (await json(await fetch(`${base}/api/auth/me`))) as {
         user: { id: string; name: string; hasPassword: boolean };
@@ -186,7 +205,7 @@ describe('createAuthRouter', () => {
     });
 
     it('fallo de lectura → 500', async () => {
-      f.claimsFails = true;
+      f.sessionFails = true;
       expect((await fetch(`${base}/api/auth/me`)).status).toBe(500);
     });
   });
@@ -391,6 +410,41 @@ describe('createAuthRouter', () => {
     it('sin configuración también responde 204', async () => {
       f.sessionNull = true;
       expect((await post('sign-out', {})).status).toBe(204);
+    });
+
+    it('si Neon Auth falla responde 204 y lo registra', async () => {
+      const failing: AuthProvider = {
+        ...authProvider,
+        signOut: () => Promise.resolve({ data: null, error: { code: 'NETWORK_ERROR', status: 502 } }),
+      };
+      const app = express();
+      app.use(
+        '/api/auth',
+        express.json(),
+        createAuthRouter({
+          authProvider: () => failing,
+          sessionClient: () => null,
+          authClient: () => authClient,
+          adminClient: () => adminClient,
+          getDb: () => neonDb,
+          siteUrl: 'https://arcade.test',
+        }),
+      );
+      const own = await new Promise<Server>((resolve) => {
+        const srv = app.listen(0, () => resolve(srv));
+      });
+      try {
+        const url = `http://127.0.0.1:${(own.address() as AddressInfo).port}/api/auth/sign-out`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: '{}',
+        });
+        expect(res.status).toBe(204);
+        expect(logged).toHaveBeenCalled();
+      } finally {
+        await new Promise<void>((resolve) => own.close(() => resolve()));
+      }
     });
   });
 

@@ -13,6 +13,7 @@ import { contactEnvFromProcess, createContactRouter, sendWithResend } from './se
 import { createCsrfMiddleware } from './server/csrf';
 import { createDbFactory } from './server/db';
 import { apiErrorHandler } from './server/json-errors';
+import { createNeonAuth, type AuthProvider, type NeonAuthEnv } from './server/neon-auth';
 import { createProfileRouter } from './server/profile-api';
 import { createScoresRouter } from './server/scores-api';
 import { createSessionMiddleware } from './server/session';
@@ -24,7 +25,7 @@ import {
   type SupabaseEnv,
 } from './server/supabase';
 
-// Variables de .env (SUPABASE_*, DATABASE_URL, …). Opcional: en
+// Variables de .env (NEON_AUTH_*, SUPABASE_*, DATABASE_URL, …). Opcional: en
 // producción llegan del entorno del proceso.
 try {
   process.loadEnvFile();
@@ -83,6 +84,18 @@ function sessionClient(req: Request, res: Response): DbClient | null {
   return env ? createSessionClient(env, req, res) : null;
 }
 
+/** Configuración de Neon Auth (SPEC 23); `null` si falta `NEON_AUTH_BASE_URL`. */
+function neonAuthEnv(): NeonAuthEnv | null {
+  const baseUrl = process.env['NEON_AUTH_BASE_URL'];
+  return baseUrl ? { baseUrl, siteUrl, secureCookies: isProduction } : null;
+}
+
+/** Proveedor de Neon Auth de la petición (cookie `av_session`); `null` sin configuración. */
+function authProvider(req: Request, res: Response): AuthProvider | null {
+  const env = neonAuthEnv();
+  return env ? createNeonAuth(env, req, res) : null;
+}
+
 /** Cliente de Neon (`DATABASE_URL`, rol `arcade_app`); `null` si falta la variable. */
 const getDb = createDbFactory();
 
@@ -94,6 +107,7 @@ app.use(
   '/api/auth',
   express.json(),
   createAuthRouter({
+    authProvider,
     sessionClient,
     authClient: (req, res) => createAuthActionClient(requireSupabaseEnv(), req, res),
     adminClient: () => createAdminClient(requireSupabaseEnv()),
@@ -145,7 +159,7 @@ app.use(
 app.use('/auth', createAuthNavigationRouter({ sessionClient, siteUrl }));
 
 // Sesión: refresca cookies, deja res.locals.user y protege /perfil (302 a /login).
-app.use(createSessionMiddleware(sessionClient, getDb));
+app.use(createSessionMiddleware(authProvider, getDb));
 
 /**
  * Handle all other requests by rendering the Angular application. El jugador resuelto va

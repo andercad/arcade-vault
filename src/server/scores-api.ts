@@ -57,7 +57,8 @@ export function createScoresRouter(deps: ScoresDeps): Router {
 
       const user = auth?.user;
       const username = await ensureProfile(db, userId, {
-        metadata: (user?.user_metadata ?? {}) as Record<string, unknown>,
+        // Transitorio hasta el paso 6 (sesión de Neon Auth): el username del registro.
+        name: user?.user_metadata?.['username'] as string | undefined,
         email: user?.email,
       });
       await db`

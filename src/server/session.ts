@@ -2,54 +2,68 @@ import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import type { SessionUser } from '../app/shared/models/session';
 import type { DbFactory } from './db';
 import { ensureProfile } from './profiles';
+import type { AuthProvider, AuthProviderFactory, AuthUser } from './neon-auth';
 import type { DbClient } from './supabase';
 
 /** Rutas que exigen sesión (paridad con `PROTECTED_ROUTES` de `proxy.ts`). */
 export const PROTECTED_ROUTES: readonly string[] = ['/perfil'];
 
-/** Fábrica del cliente de sesión de una petición; `null` si falta la configuración. */
+/**
+ * Fábrica del cliente de sesión de Supabase de una petición (`null` si falta la configuración).
+ * Transitorio: la usan `auth-navigation`, `profile-api` y `scores-api` hasta los pasos 5 y 6.
+ */
 export type SessionClientFactory = (req: Request, res: Response) => DbClient | null;
 
 /**
- * Refresca la sesión (`getClaims` valida/renueva el token y fija cookies) y devuelve el
- * jugador, o `null` sin sesión. El nombre sale de `profiles` en Neon (`ensureProfile` lo crea
- * en la primera petición con sesión); si la BD falla, el jugador se llama `PLAYER`.
+ * Devuelve el jugador de la sesión de Neon Auth, o `null` sin sesión (o si Neon Auth falla).
+ * El nombre sale de `profiles` en Neon (`ensureProfile` lo crea en la primera petición con
+ * sesión; si la BD falla, el jugador se llama `PLAYER`). `hasPassword` = cuenta `credential`.
  */
 export async function resolveSessionUser(
-  supabase: DbClient,
+  auth: AuthProvider,
   getDb: DbFactory,
 ): Promise<SessionUser | null> {
-  const { data } = await supabase.auth.getClaims();
-  const claims = data?.claims;
-  if (!claims?.sub) return null;
-  const meta = (claims.user_metadata ?? {}) as Record<string, unknown>;
-  const name = await usernameFor(getDb, claims.sub, meta, claims.email);
-  const photo = meta['avatar_url'] ?? meta['picture'];
-  const providers = (claims.app_metadata as { providers?: unknown } | undefined)?.providers;
+  const { data: user, error } = await auth.getSession();
+  if (error) {
+    if (error.status >= 500) console.error('[session] Neon Auth no disponible:', error.code);
+    return null;
+  }
+  if (!user) return null;
+  const [name, hasPassword] = await Promise.all([
+    usernameFor(getDb, user),
+    hasPasswordFor(getDb, user.id),
+  ]);
   return {
-    id: claims.sub,
+    id: user.id,
     name,
-    avatarUrl: typeof photo === 'string' && /^https:\/\//.test(photo) ? photo : null,
-    hasPassword: Array.isArray(providers) && providers.includes('email'),
+    avatarUrl: user.image && /^https:\/\//.test(user.image) ? user.image : null,
+    hasPassword,
   };
 }
 
-async function usernameFor(
-  getDb: DbFactory,
-  userId: string,
-  metadata: Record<string, unknown>,
-  email: unknown,
-): Promise<string> {
+async function usernameFor(getDb: DbFactory, user: AuthUser): Promise<string> {
   const db = getDb();
   if (!db) return 'PLAYER';
   try {
-    return await ensureProfile(db, userId, {
-      metadata,
-      email: typeof email === 'string' ? email : undefined,
-    });
+    return await ensureProfile(db, user.id, { name: user.name, email: user.email });
   } catch (error) {
     console.error('[session] Error al obtener el perfil:', error);
     return 'PLAYER';
+  }
+}
+
+/** La cuenta tiene identidad de email y contraseña (`providerId = 'credential'`). */
+async function hasPasswordFor(getDb: DbFactory, userId: string): Promise<boolean> {
+  const db = getDb();
+  if (!db) return false;
+  try {
+    const rows = await db`
+      select 1 from neon_auth.account
+      where "userId" = ${userId} and "providerId" = 'credential' limit 1`;
+    return rows.length > 0;
+  } catch (error) {
+    console.error('[session] Error al leer la identidad:', error);
+    return false;
   }
 }
 
@@ -64,17 +78,17 @@ function skips(pathname: string): boolean {
 
 /**
  * Middleware de sesión: deja `res.locals['user']` y redirige (302) a `/login` las rutas
- * protegidas sin sesión, conservando las cookies del refresco. El resto es público.
+ * protegidas sin sesión, conservando la cookie renovada. El resto es público.
  */
 export function createSessionMiddleware(
-  createClient: SessionClientFactory,
+  authProvider: AuthProviderFactory,
   getDb: DbFactory,
 ): RequestHandler {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     if (skips(req.path)) return next();
     try {
-      const supabase = createClient(req, res);
-      const user = supabase ? await resolveSessionUser(supabase, getDb) : null;
+      const auth = authProvider(req, res);
+      const user = auth ? await resolveSessionUser(auth, getDb) : null;
       res.locals['user'] = user;
       if (user) res.setHeader('Cache-Control', 'private, no-store');
       if (!user && isProtected(req.path)) {

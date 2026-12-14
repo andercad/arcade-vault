@@ -1,0 +1,227 @@
+import type { Request, Response } from 'express';
+import { clientIp } from './client-ip';
+
+/** Configuración de Neon Auth; la inyecta `server.ts` (los módulos no leen `process.env`). */
+export interface NeonAuthEnv {
+  /** `NEON_AUTH_BASE_URL` (Better Auth gestionado). */
+  baseUrl: string;
+  /** Origen público fijo (`SITE_URL`); se envía como `Origin` (SPEC 20). */
+  siteUrl: string;
+  /** `Secure` en la cookie de sesión del BFF. */
+  secureCookies: boolean;
+}
+
+/** Error normalizado de Neon Auth (`code` de Better Auth, o `NETWORK_ERROR`/`UNKNOWN_ERROR`). */
+export interface AuthError {
+  code: string;
+  status: number;
+}
+
+/** Resultado de una operación: `error` nulo si todo fue bien. */
+export type AuthResult<T> = { data: T; error: null } | { data: null; error: AuthError };
+
+/** Usuario de Neon Auth (`neon_auth."user"`). */
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  /** URL de la foto (OAuth) sin validar; `null` si no hay. */
+  image: string | null;
+  emailVerified: boolean;
+}
+
+/**
+ * Puerto de autenticación de una petición. El BFF depende de él y no del adaptador HTTP; se
+ * prueba con un falso. Crece con cada paso de la SPEC 23.
+ */
+export interface AuthProvider {
+  /** Usuario de la sesión de las cookies; `data: null` sin sesión o con sesión caducada. */
+  getSession(): Promise<AuthResult<AuthUser | null>>;
+  /** Cierra la sesión en Neon Auth y borra siempre la cookie del BFF. */
+  signOut(): Promise<AuthResult<null>>;
+}
+
+/** Fábrica del proveedor de una petición; `null` si falta la configuración. */
+export type AuthProviderFactory = (req: Request, res: Response) => AuthProvider | null;
+
+/** Cookie de sesión del BFF: guarda el token de Neon Auth; el navegador no lo lee. */
+export const SESSION_COOKIE = 'av_session';
+
+/** Nombres con los que Neon Auth emite el token de sesión (con y sin prefijo `__Secure-`). */
+const UPSTREAM_COOKIES = ['__Secure-neon-auth.session_token', 'neon-auth.session_token'];
+/** Nombre con el que se reenvía a Neon Auth (HTTPS). */
+const UPSTREAM_COOKIE = UPSTREAM_COOKIES[0];
+/** Vigencia si Neon Auth no indica `Max-Age` ni `Expires`. */
+const DEFAULT_MAX_AGE = 7 * 24 * 60 * 60;
+/** Valor admitido del token: el que emite Better Auth (firmado y codificado en URL). */
+const TOKEN_PATTERN = /^[A-Za-z0-9._~%+=-]{1,2048}$/;
+
+type FetchLike = typeof fetch;
+
+interface UpstreamCookie {
+  name: string;
+  value: string;
+  /** Segundos de vigencia; `undefined` si no se indicó. */
+  maxAge?: number;
+}
+
+/** Lee una cookie de la cabecera `Cookie` de la petición. */
+function readCookie(req: Pick<Request, 'headers'>, name: string): string | null {
+  for (const part of (req.headers.cookie ?? '').split(';')) {
+    const eq = part.indexOf('=');
+    if (eq > 0 && part.slice(0, eq).trim() === name) return part.slice(eq + 1).trim();
+  }
+  return null;
+}
+
+/** Descompone una línea `Set-Cookie`; `Max-Age` manda sobre `Expires`. */
+function parseSetCookie(line: string, now = Date.now()): UpstreamCookie | null {
+  const [pair = '', ...attributes] = line.split(';');
+  const eq = pair.indexOf('=');
+  if (eq <= 0) return null;
+  const cookie: UpstreamCookie = {
+    name: pair.slice(0, eq).trim(),
+    value: pair.slice(eq + 1).trim(),
+  };
+  for (const attribute of attributes) {
+    const at = attribute.indexOf('=');
+    const key = (at < 0 ? attribute : attribute.slice(0, at)).trim().toLowerCase();
+    const value = at < 0 ? '' : attribute.slice(at + 1).trim();
+    if (key === 'max-age' && /^-?\d+$/.test(value)) {
+      cookie.maxAge = Number(value);
+    } else if (key === 'expires' && cookie.maxAge === undefined) {
+      const time = Date.parse(value);
+      if (!Number.isNaN(time)) cookie.maxAge = Math.floor((time - now) / 1000);
+    }
+  }
+  return cookie;
+}
+
+/** Adaptador de Neon Auth por HTTP directo (sin SDK; ver SPEC 23, paso 1). */
+class NeonAuthHttp implements AuthProvider {
+  constructor(
+    private readonly env: NeonAuthEnv,
+    private readonly req: Request,
+    private readonly res: Response,
+    private readonly fetchImpl: FetchLike,
+  ) {}
+
+  // ========== Public methods ==========
+
+  async getSession(): Promise<AuthResult<AuthUser | null>> {
+    if (!this.token()) return { data: null, error: null };
+    const { json, error } = await this.call('GET', '/get-session');
+    if (error) return { data: null, error };
+    const user = (json as { user?: Record<string, unknown> } | null)?.user;
+    if (!user || typeof user['id'] !== 'string') {
+      // Token caducado o revocado: se descarta la cookie.
+      this.writeSession('', 0);
+      return { data: null, error: null };
+    }
+    return {
+      data: {
+        id: user['id'],
+        email: typeof user['email'] === 'string' ? user['email'] : '',
+        name: typeof user['name'] === 'string' ? user['name'] : '',
+        image: typeof user['image'] === 'string' && user['image'] ? user['image'] : null,
+        emailVerified: user['emailVerified'] === true,
+      },
+      error: null,
+    };
+  }
+
+  async signOut(): Promise<AuthResult<null>> {
+    if (!this.token()) return { data: null, error: null };
+    const { error } = await this.call('POST', '/sign-out', {});
+    this.writeSession('', 0);
+    return error ? { data: null, error } : { data: null, error: null };
+  }
+
+  // ========== Private methods ==========
+
+  /** Token de la cookie del BFF, solo si tiene la forma que emite Better Auth. */
+  private token(): string | null {
+    const value = readCookie(this.req, SESSION_COOKIE);
+    return value && TOKEN_PATTERN.test(value) ? value : null;
+  }
+
+  /** Llama a Neon Auth con la sesión, `Origin` fijo e IP del jugador; sincroniza la cookie. */
+  private async call(
+    method: 'GET' | 'POST',
+    path: string,
+    body?: unknown,
+  ): Promise<{ json: unknown; error: AuthError | null }> {
+    const headers: Record<string, string> = { Origin: this.env.siteUrl };
+    const token = this.token();
+    if (token) headers['Cookie'] = `${UPSTREAM_COOKIE}=${token}`;
+    const ip = clientIp(this.req);
+    if (ip) headers['X-Forwarded-For'] = ip;
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+
+    let response: globalThis.Response;
+    try {
+      response = await this.fetchImpl(`${this.env.baseUrl}${path}`, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch {
+      return { json: null, error: { code: 'NETWORK_ERROR', status: 502 } };
+    }
+
+    this.syncCookie(response);
+    const json: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+      const code = (json as { code?: unknown } | null)?.code;
+      return {
+        json,
+        error: { code: typeof code === 'string' ? code : 'UNKNOWN_ERROR', status: response.status },
+      };
+    }
+    return { json, error: null };
+  }
+
+  /** Traslada el token de sesión emitido (o renovado) por Neon Auth a la cookie del BFF. */
+  private syncCookie(response: globalThis.Response): void {
+    // `getSetCookie()` mantiene cada cookie por separado; `get('set-cookie')` las uniría con
+    // comas y rompería las fechas de `Expires`.
+    for (const line of response.headers.getSetCookie()) {
+      const cookie = parseSetCookie(line);
+      if (!cookie || !UPSTREAM_COOKIES.includes(cookie.name)) continue;
+      this.writeSession(cookie.value, cookie.maxAge ?? DEFAULT_MAX_AGE);
+    }
+  }
+
+  /** Escribe la cookie del BFF (`httpOnly`, `SameSite=Lax`); valor vacío o `maxAge ≤ 0` la borra. */
+  private writeSession(value: string, maxAge: number): void {
+    const clear = !value || maxAge <= 0;
+    const parts = [
+      `${SESSION_COOKIE}=${clear ? '' : value}`,
+      'Path=/',
+      `Max-Age=${clear ? 0 : Math.floor(maxAge)}`,
+      'HttpOnly',
+      'SameSite=Lax',
+    ];
+    if (this.env.secureCookies) parts.push('Secure');
+    this.res.append('Set-Cookie', parts.join('; '));
+  }
+}
+
+/**
+ * Crea el proveedor de Neon Auth de una petición. Guarda el token de sesión en la cookie
+ * `av_session` (`httpOnly`, `SameSite=Lax`, `Secure` en producción) y lo reenvía a Neon Auth
+ * en cada llamada; el navegador nunca habla con Neon Auth. `fetchImpl` es inyectable para tests.
+ */
+export function createNeonAuth(
+  env: NeonAuthEnv,
+  req: Request,
+  res: Response,
+  fetchImpl: FetchLike = fetch,
+): AuthProvider {
+  return new NeonAuthHttp(
+    { ...env, baseUrl: env.baseUrl.replace(/\/+$/, '') },
+    req,
+    res,
+    fetchImpl,
+  );
+}

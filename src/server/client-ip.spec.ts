@@ -1,4 +1,4 @@
-import { clientIp } from './supabase';
+import { clientIp } from './client-ip';
 
 const req = (headers: Record<string, string | string[]>) => ({ headers });
 

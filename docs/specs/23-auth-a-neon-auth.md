@@ -27,7 +27,7 @@
   - Expone un puerto `AuthProvider` pequeño: `getSession`, `signUp`, `signIn`, `signOut`, `sendVerificationOtp`, `verifyEmailOtp`, `requestPasswordResetOtp`, `resetPasswordWithOtp`, `changePassword`, `deleteUser` (API de plataforma de Neon), `socialSignInUrl`.
   - Reenvía las cookies de sesión de Neon Auth al navegador (varias `Set-Cookie` con `getSetCookie()`, nunca `headers.get('set-cookie')`).
   - Cookies `httpOnly`, `SameSite=Lax`, `Secure` en producción.
-- Variables nuevas `NEON_AUTH_BASE_URL` y `NEON_AUTH_COOKIE_SECRET` (solo servidor); se mantiene `SITE_URL`.
+- Variable nueva `NEON_AUTH_BASE_URL` (solo servidor); se mantiene `SITE_URL`.
 - Adaptar sin cambiar el contrato HTTP con Angular (mismos endpoints y mismo `SessionUser`):
   - `src/server/session.ts`: `resolveSessionUser` y `createSessionMiddleware`.
   - `src/server/auth-api.ts`: `GET /me`, `POST /sign-up`, `/sign-in`, `/sign-out`, `/verify-email`, `/resend-code`, `/forgot-password`, `/recovery` (`{ email, otp, password }`).
@@ -63,7 +63,7 @@
   - `docs/references/deploy/prod-setup.sql` y `verify-prod.sql`.
   - Menciones activas de Supabase en agentes y skills de `.claude/` (`security-auditor`, `add-game`, `game-jam`, `skin-designer`, `game-performance-booster`) y en comentarios de código.
 - Tooling:
-  - `docs/scripts/check-secret-client.mjs` y `npm run check:secret-client` se **adaptan**: fallan si `dist/arcade-vault/browser` contiene `NEON_AUTH_COOKIE_SECRET`, `RESEND_API_KEY` o `DATABASE_URL`. Se elimina la parte de `authClient`/`adminClient`.
+  - `docs/scripts/check-secret-client.mjs` y `npm run check:secret-client` se **adaptan**: fallan si `dist/arcade-vault/browser` contiene `NEON_API_KEY`, `RESEND_API_KEY` o `DATABASE_URL`. Se elimina la parte de `authClient`/`adminClient`.
   - `security-auditor` (`.claude/agents/security-auditor.md`, `.claude/rules/security-auditor.md`) y `docs/references/security/` reescritos para Neon (rol `arcade_app`, BFF, Neon Auth, cookies de sesión).
 - Docs: `CLAUDE.md`, `README.md`, `docs/references/deploy/prod-runbook.md` (Neon Auth en prod, OAuth, variables en Vercel), `docs/references/deploy/staging-angular-runbook.md` si cita Supabase.
 
@@ -115,7 +115,7 @@ grant select ("userId", "providerId") on neon_auth.account to arcade_app;   -- h
 
 - El orden importa: `truncate profiles cascade` con la FK activa vaciaría también `scores`.
 - `DELETE /api/profile` sigue borrando `scores where user_id = $1` y `profiles` en una transacción **antes** de pedir a Neon Auth que borre al usuario; el `user_id` sale siempre de la sesión.
-- Variables: se añaden `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET`, `NEON_API_KEY`, `NEON_PROJECT_ID` y `NEON_BRANCH_ID` (solo servidor, `.env` y plantilla `.env.example`); se eliminan las tres `SUPABASE_*`.
+- Variables: se añaden `NEON_AUTH_BASE_URL`, `NEON_API_KEY`, `NEON_PROJECT_ID` y `NEON_BRANCH_ID` (solo servidor, `.env` y plantilla `.env.example`); se eliminan las tres `SUPABASE_*`.
 
 ---
 
@@ -273,7 +273,7 @@ Cada pieza lleva su `.spec.ts` en el mismo paso; los routers se prueban con un `
 - [ ] Cambiar contraseña exige la actual correcta; eliminar cuenta borra `scores`, `profiles` y el usuario de Neon Auth.
 - [ ] Las puntuaciones antiguas siguen visibles con su `player_name` y `user_id` NULL; las nuevas llevan `user_id`.
 - [ ] La app arranca y compila sin variables `SUPABASE_*`.
-- [ ] `NEON_AUTH_COOKIE_SECRET`, `DATABASE_URL` y `RESEND_API_KEY` no aparecen en `dist/arcade-vault/browser` (`npm run check:secret-client`).
+- [ ] `NEON_API_KEY`, `DATABASE_URL` y `RESEND_API_KEY` no aparecen en `dist/arcade-vault/browser` (`npm run check:secret-client`).
 - [ ] Los endpoints `/api/auth/*`, `/api/profile/*` y `SessionUser` mantienen su contrato; Angular solo cambia en el parámetro del reset.
 - [ ] Accesibilidad (WCAG-2.2-AA): login, registro, olvido y reset conservan etiquetas, foco, anuncio de errores y teclado; sin regresiones frente a la SPEC 25 (deuda de contraste diferida).
 - [ ] `security-auditor`, checklist, `CLAUDE.md`, `README.md` y runbook describen Neon, sin Supabase activo.
@@ -336,6 +336,7 @@ Recortes y decisiones que se derivan:
   - El reset por enlace (`/request-password-reset`) funciona pero no se usa.
 - **SMTP propio (Resend/Gmail):** descartado. Sin dominio verificado, Resend solo entrega al correo de la cuenta; el proveedor compartido de Neon entrega a cualquiera. Una marca propia en el correo queda para una spec futura.
 - **Adaptador:** API HTTP directa desde el BFF (sin `@neondatabase/auth/server`, que es beta).
+- **Sin `NEON_AUTH_COOKIE_SECRET` (paso 3):** el token de sesión ya viene firmado por Better Auth y el BFF no cachea la sesión, así que ese secreto (propio del SDK de Next) no se usa. El BFF guarda el token en su cookie `av_session`.
 
 Pendiente de confirmar al implementar (no bloquea el paso 1):
 
