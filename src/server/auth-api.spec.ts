@@ -13,12 +13,18 @@ interface Fakes {
   claimsFails: boolean;
   profileTaken: boolean;
   lookupError: boolean;
+  /** Fila de `profiles` para usuario → id (null = no existe). */
+  profileId: string | null;
+  /** Respuesta de `auth.admin.getUserById`. */
+  adminUser: { data: { user: { email?: string } | null }; error: { code?: string } | null };
+  dbNull: boolean;
+  /** SQL y valores de cada consulta a Neon. */
+  sql: { text: string; values: unknown[] }[];
   signUp: { data: unknown; error: Err };
   signIn: { error: Err };
-  emailFor: { data: string | null; error: unknown };
   signOutCalled: number;
   authCalls: { signUp: unknown[]; signIn: unknown[] };
-  rpcCalls: unknown[];
+  adminCalls: string[];
   authClientUsed: number;
   sessionNull: boolean;
   reset: { error: Err };
@@ -32,12 +38,15 @@ const fresh = (): Fakes => ({
   claimsFails: false,
   profileTaken: false,
   lookupError: false,
+  profileId: 'u9',
+  adminUser: { data: { user: { email: 'ana@vault.gg' } }, error: null },
+  dbNull: false,
+  sql: [],
   signUp: { data: { user: { identities: [{}] }, session: null }, error: null },
   signIn: { error: null },
-  emailFor: { data: 'ana@vault.gg', error: null },
   signOutCalled: 0,
   authCalls: { signUp: [], signIn: [] },
-  rpcCalls: [],
+  adminCalls: [],
   authClientUsed: 0,
   sessionNull: false,
   reset: { error: null },
@@ -75,18 +84,6 @@ describe('createAuthRouter', () => {
         return Promise.resolve(f.update);
       },
     },
-    from: () => ({
-      select: () => ({
-        eq: () => ({
-          maybeSingle: () =>
-            Promise.resolve(
-              f.lookupError
-                ? { data: null, error: { message: 'x' } }
-                : { data: f.profileTaken ? { id: 'x', username: 'ANDER' } : null, error: null },
-            ),
-        }),
-      }),
-    }),
   } as unknown as DbClient;
 
   const authClient = {
@@ -103,14 +100,31 @@ describe('createAuthRouter', () => {
   } as unknown as DbClient;
 
   const adminClient = {
-    rpc: (name: string, args: unknown) => {
-      f.rpcCalls.push([name, args]);
-      return Promise.resolve(f.emailFor);
+    auth: {
+      admin: {
+        getUserById: (id: string) => {
+          f.adminCalls.push(id);
+          return Promise.resolve(f.adminUser);
+        },
+      },
     },
   } as unknown as DbClient;
 
-  /** Neon falso para `/me`: el perfil siempre existe como ANDER (SPEC 22, paso 4 lo amplía). */
-  const neonDb = (() => Promise.resolve([{ username: 'ANDER' }])) as unknown as Db;
+  /** Neon falso: `/me` (perfil ANDER), usuario libre (sign-up) y usuario → id (sign-in). */
+  const neonDb = ((strings: TemplateStringsArray, ...values: unknown[]): Promise<unknown[]> => {
+    const text = strings.join('?').replace(/\s+/g, ' ').trim();
+    f.sql.push({ text, values });
+    if (f.lookupError) return Promise.reject(new Error('db down'));
+    if (text.startsWith('select username from profiles'))
+      return Promise.resolve([{ username: 'ANDER' }]);
+    if (text.startsWith('select 1 from profiles')) {
+      return Promise.resolve(f.profileTaken ? [{ '?column?': 1 }] : []);
+    }
+    if (text.startsWith('select id from profiles')) {
+      return Promise.resolve(f.profileId ? [{ id: f.profileId }] : []);
+    }
+    return Promise.reject(new Error(`SQL inesperado: ${text}`));
+  }) as unknown as Db;
 
   beforeAll(async () => {
     const app = express();
@@ -124,7 +138,7 @@ describe('createAuthRouter', () => {
           return authClient;
         },
         adminClient: () => adminClient,
-        getDb: () => neonDb,
+        getDb: () => (f.dbNull ? null : neonDb),
         siteUrl: 'https://arcade.test',
       }),
     );
@@ -198,9 +212,24 @@ describe('createAuthRouter', () => {
       expect(f.authClientUsed).toBe(0);
     });
 
+    it('comprueba el usuario en Neon en mayúsculas', async () => {
+      await post('sign-up', valid);
+      expect(f.sql[0]).toEqual({
+        text: 'select 1 from profiles where username = ?',
+        values: ['PX_KAI'],
+      });
+    });
+
     it('error al comprobar el usuario → 500 genérico', async () => {
       f.lookupError = true;
       expect((await post('sign-up', valid)).status).toBe(500);
+      expect(f.authClientUsed).toBe(0);
+    });
+
+    it('sin DATABASE_URL → 500 genérico', async () => {
+      f.dbNull = true;
+      expect((await post('sign-up', valid)).status).toBe(500);
+      expect(f.authClientUsed).toBe(0);
     });
 
     it('éxito sin sesión → 201 needsConfirmation con SITE_URL y username en metadata', async () => {
@@ -270,19 +299,24 @@ describe('createAuthRouter', () => {
     it('por email: no resuelve el usuario y entra → 204', async () => {
       const res = await post('sign-in', { identifier: 'ana@vault.gg', password: 'x' });
       expect(res.status).toBe(204);
-      expect(f.rpcCalls).toEqual([]);
+      expect(f.adminCalls).toEqual([]);
+      expect(f.sql).toEqual([]);
       expect(f.authCalls.signIn[0]).toEqual({ email: 'ana@vault.gg', password: 'x' });
     });
 
-    it('por usuario: resuelve el email con email_for_username', async () => {
+    it('por usuario: username → id en Neon e id → email en Supabase Auth', async () => {
       const res = await post('sign-in', { identifier: 'ana_x', password: 'x' });
       expect(res.status).toBe(204);
-      expect(f.rpcCalls).toEqual([['email_for_username', { p_username: 'ana_x' }]]);
+      expect(f.sql[0]).toEqual({
+        text: 'select id from profiles where username = ?',
+        values: ['ANA_X'],
+      });
+      expect(f.adminCalls).toEqual(['u9']);
       expect(f.authCalls.signIn[0]).toEqual({ email: 'ana@vault.gg', password: 'x' });
     });
 
     it('usuario inexistente y contraseña incorrecta dan el MISMO mensaje', async () => {
-      f.emailFor = { data: null, error: null };
+      f.profileId = null;
       const unknownUser = await post('sign-in', { identifier: 'nadie', password: 'x' });
 
       f = fresh();
@@ -319,8 +353,30 @@ describe('createAuthRouter', () => {
       expect(logged).toHaveBeenCalled();
     });
 
-    it('fallo al resolver el usuario → 500 genérico', async () => {
-      f.emailFor = { data: null, error: new Error('rpc') };
+    it('perfil sin usuario en Auth (user_not_found) → 401 genérico', async () => {
+      f.adminUser = { data: { user: null }, error: { code: 'user_not_found' } };
+      const res = await post('sign-in', { identifier: 'ana_x', password: 'x' });
+      expect(res.status).toBe(401);
+      expect(f.authClientUsed).toBe(0);
+    });
+
+    it('usuario de Auth sin email → 401 genérico', async () => {
+      f.adminUser = { data: { user: {} }, error: null };
+      expect((await post('sign-in', { identifier: 'ana_x', password: 'x' })).status).toBe(401);
+    });
+
+    it('fallo de Neon al resolver el usuario → 500 genérico', async () => {
+      f.lookupError = true;
+      expect((await post('sign-in', { identifier: 'ana_x', password: 'x' })).status).toBe(500);
+    });
+
+    it('fallo de Auth al resolver el email → 500 genérico', async () => {
+      f.adminUser = { data: { user: null }, error: { code: 'unexpected_failure' } };
+      expect((await post('sign-in', { identifier: 'ana_x', password: 'x' })).status).toBe(500);
+    });
+
+    it('sin DATABASE_URL al resolver el usuario → 500 genérico', async () => {
+      f.dbNull = true;
       expect((await post('sign-in', { identifier: 'ana_x', password: 'x' })).status).toBe(500);
     });
   });

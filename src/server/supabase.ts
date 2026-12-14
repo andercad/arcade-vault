@@ -80,8 +80,8 @@ export function createAuthActionClient(env: SupabaseEnv, req: Request, res: Resp
 }
 
 /**
- * Cliente con la clave secreta y sin sesión. Solo `email_for_username` y
- * `auth.admin.deleteUser`.
+ * Cliente con la clave secreta y sin sesión. Solo `auth.admin.getUserById` (usuario → email)
+ * y `auth.admin.deleteUser`.
  */
 export function createAdminClient(env: SupabaseEnv): DbClient {
   if (!env.secretKey) throw new Error('Falta SUPABASE_SECRET_KEY en el entorno del servidor.');

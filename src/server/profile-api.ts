@@ -12,16 +12,19 @@ import {
   updatePasswordError,
   verifyPasswordError,
 } from '@/lib/auth-errors';
+import type { DbFactory } from './db';
 import type { DbClient } from './supabase';
 
 /** Dependencias del router de perfil; los clientes se inyectan para poder probarlo. */
 export interface ProfileDeps {
-  /** Cliente con la sesión de las cookies de la petición (clave publicable, RLS aplica). */
+  /** Cliente con la sesión de las cookies de la petición (clave publicable): solo `getUser`. */
   sessionClient: (req: Request, res: Response) => DbClient | null;
   /** Clave secreta + IP del jugador: solo `auth.*` al verificar y cambiar la contraseña. */
   authClient: (req: Request, res: Response) => DbClient;
   /** Clave secreta sin sesión: solo `auth.admin.deleteUser`. */
   adminClient: () => DbClient;
+  /** Cliente de Neon (`profiles` y `scores`). */
+  getDb: DbFactory;
 }
 
 const NO_SESSION = 'Inicia sesión para continuar.';
@@ -70,21 +73,23 @@ export function createProfileRouter(deps: ProfileDeps): Router {
       const name = rawField(req.body, 'username').trim();
       if (!USERNAME_RE.test(name)) return fail(res, 400, USERNAME_ERROR);
 
-      const { data, error } = await ctx.supabase
-        .from('profiles')
-        .update({ username: name.toUpperCase() })
-        .eq('id', ctx.user.id)
-        .select('username')
-        .maybeSingle();
-      if (error) {
-        // 23505: el índice único profiles_username_key rechaza el duplicado.
-        if (error.code === '23505') return fail(res, 409, USERNAME_TAKEN);
-        console.error('[perfil] Error al cambiar el usuario:', error);
-        return fail(res, 500, USERNAME_FAILED);
-      }
-      if (!data) return fail(res, 500, USERNAME_FAILED);
-      res.json({ name: data.username });
+      const db = deps.getDb();
+      if (!db) return fail(res, 500, USERNAME_FAILED);
+      const username = name.toUpperCase();
+      const id = ctx.user.id;
+
+      // Una sola transacción: si el índice único rechaza el nombre, `scores` no cambia.
+      const [updated] = (await db.transaction([
+        db`update profiles set username = ${username} where id = ${id} returning username`,
+        db`update scores set player_name = ${username} where user_id = ${id}`,
+      ])) as [{ username: string }[], unknown];
+      if (!updated[0]) return fail(res, 500, USERNAME_FAILED);
+      res.json({ name: updated[0].username });
     } catch (error) {
+      // 23505: el índice único profiles_username_key rechaza el duplicado.
+      if ((error as { code?: string } | null)?.code === '23505') {
+        return fail(res, 409, USERNAME_TAKEN);
+      }
       console.error('[perfil] Error al cambiar el usuario:', error);
       fail(res, 500, USERNAME_FAILED);
     }
@@ -144,20 +149,25 @@ export function createProfileRouter(deps: ProfileDeps): Router {
       if (!ctx) return;
       const confirm = rawField(req.body, 'confirm').trim().toUpperCase();
 
-      const { data: profile, error } = await ctx.supabase
-        .from('profiles')
-        .select('username')
-        .eq('id', ctx.user.id)
-        .maybeSingle();
-      if (error || !profile) {
-        if (error) console.error('[perfil] Error al leer el perfil:', error);
-        return fail(res, 500, GENERIC_ERROR);
-      }
-      if (!confirm || confirm !== profile.username) {
+      const db = deps.getDb();
+      if (!db) return fail(res, 500, GENERIC_ERROR);
+      const id = ctx.user.id;
+
+      const rows = (await db`select username from profiles where id = ${id}`) as {
+        username: string;
+      }[];
+      // Sin perfil = reintento tras un borrado a medias (Neon ya limpio, Supabase no):
+      // basta con una confirmación no vacía.
+      const profile = rows[0];
+      if (!confirm || (profile && confirm !== profile.username)) {
         return fail(res, 400, 'El usuario no coincide.');
       }
 
-      // El cascade (0010, 0013) elimina su profiles y sus scores.
+      // Primero Neon (idempotente); si Supabase falla, repetir la petición funciona.
+      await db.transaction([
+        db`delete from scores where user_id = ${id}`,
+        db`delete from profiles where id = ${id}`,
+      ]);
       const { error: deleteError } = await deps.adminClient().auth.admin.deleteUser(ctx.user.id);
       if (deleteError) {
         console.error('[perfil] Error al eliminar la cuenta:', deleteError);

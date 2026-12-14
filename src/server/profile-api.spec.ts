@@ -1,6 +1,7 @@
 import express from 'express';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { Db } from './db';
 import { createProfileRouter } from './profile-api';
 import type { DbClient } from './supabase';
 
@@ -8,15 +9,22 @@ type Err = { code?: string; message?: string } | null;
 
 interface Fakes {
   user: { id: string; email?: string; app_metadata?: { providers?: string[] } } | null;
-  update: { data: { username: string } | null; error: Err };
-  select: { data: { username: string } | null; error: Err };
+  /** Filas de `update profiles … returning username` dentro de la transacción. */
+  updated: { username: string }[];
+  /** Filas de `select username from profiles` (vacío = sin perfil). */
+  profileRows: { username: string }[];
+  /** Error que lanza la transacción o la lectura de Neon (p. ej. `{ code: '23505' }`). */
+  dbError: Err;
+  dbNull: boolean;
   verify: { error: Err };
   updateUser: { error: Err };
   signOutOthers: { error: Err };
   deleteUser: { error: Err };
   calls: {
-    update: unknown[];
-    eq: unknown[];
+    /** Consultas de cada transacción, en orden (SQL normalizado + valores). */
+    tx: { text: string; values: unknown[] }[][];
+    /** Orden de las operaciones entre Neon y Supabase. */
+    order: string[];
     verify: unknown[];
     updateUser: unknown[];
     signOut: unknown[];
@@ -28,13 +36,15 @@ interface Fakes {
 
 const fresh = (): Fakes => ({
   user: { id: 'u1', email: 'ana@vault.gg', app_metadata: { providers: ['email'] } },
-  update: { data: { username: 'NUEVO' }, error: null },
-  select: { data: { username: 'ANA' }, error: null },
+  updated: [{ username: 'NUEVO' }],
+  profileRows: [{ username: 'ANA' }],
+  dbError: null,
+  dbNull: false,
   verify: { error: null },
   updateUser: { error: null },
   signOutOthers: { error: null },
   deleteUser: { error: null },
-  calls: { update: [], eq: [], verify: [], updateUser: [], signOut: [], deleted: [] },
+  calls: { tx: [], order: [], verify: [], updateUser: [], signOut: [], deleted: [] },
   authClientUsed: 0,
   sessionNull: false,
 });
@@ -53,23 +63,6 @@ describe('createProfileRouter', () => {
         return Promise.resolve({ error: null });
       },
     },
-    from: () => ({
-      update: (row: unknown) => {
-        f.calls.update.push(row);
-        return {
-          eq: (col: string, id: string) => {
-            f.calls.eq.push([col, id]);
-            return { select: () => ({ maybeSingle: () => Promise.resolve(f.update) }) };
-          },
-        };
-      },
-      select: () => ({
-        eq: (col: string, id: string) => {
-          f.calls.eq.push([col, id]);
-          return { maybeSingle: () => Promise.resolve(f.select) };
-        },
-      }),
-    }),
   } as unknown as DbClient;
 
   const authClient = {
@@ -93,12 +86,32 @@ describe('createProfileRouter', () => {
     auth: {
       admin: {
         deleteUser: (id: string) => {
+          f.calls.order.push('supabase');
           f.calls.deleted.push(id);
           return Promise.resolve(f.deleteUser);
         },
       },
     },
   } as unknown as DbClient;
+
+  /** Neon falso: la plantilla etiquetada devuelve la consulta; `transaction` las registra. */
+  const db = Object.assign(
+    (strings: TemplateStringsArray, ...values: unknown[]) => {
+      const text = strings.join('?').replace(/\s+/g, ' ').trim();
+      if (text.startsWith('select username from profiles')) {
+        return f.dbError ? Promise.reject(f.dbError) : Promise.resolve(f.profileRows);
+      }
+      return { text, values };
+    },
+    {
+      transaction: (queries: { text: string; values: unknown[] }[]) => {
+        f.calls.order.push('neon');
+        f.calls.tx.push(queries);
+        if (f.dbError) return Promise.reject(f.dbError);
+        return Promise.resolve([f.updated, []]);
+      },
+    },
+  ) as unknown as Db;
 
   beforeAll(async () => {
     const app = express();
@@ -112,6 +125,7 @@ describe('createProfileRouter', () => {
           return authClient;
         },
         adminClient: () => adminClient,
+        getDb: () => (f.dbNull ? null : db),
       }),
     );
     server = await new Promise<Server>((resolve) => {
@@ -139,10 +153,10 @@ describe('createProfileRouter', () => {
     it('sin sesión → 401', async () => {
       f.user = null;
       expect((await call('PATCH', '/username', { username: 'Nuevo' })).status).toBe(401);
-      expect(f.calls.update).toEqual([]);
+      expect(f.calls.tx).toEqual([]);
     });
 
-    it('cambia el usuario en mayúsculas, con el id de la sesión y no del cuerpo', async () => {
+    it('cambia el usuario en mayúsculas con el id de la sesión y sincroniza scores', async () => {
       const res = await call('PATCH', '/username', {
         username: ' nuevo ',
         id: 'otro',
@@ -150,8 +164,15 @@ describe('createProfileRouter', () => {
       });
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({ name: 'NUEVO' });
-      expect(f.calls.update).toEqual([{ username: 'NUEVO' }]);
-      expect(f.calls.eq).toEqual([['id', 'u1']]);
+      expect(f.calls.tx).toEqual([
+        [
+          {
+            text: 'update profiles set username = ? where id = ? returning username',
+            values: ['NUEVO', 'u1'],
+          },
+          { text: 'update scores set player_name = ? where user_id = ?', values: ['NUEVO', 'u1'] },
+        ],
+      ]);
     });
 
     it.each([[''], ['ab'], ['demasiadolargo'], ['con espacio'], ['ñandú']])(
@@ -159,21 +180,27 @@ describe('createProfileRouter', () => {
       async (username) => {
         const res = await call('PATCH', '/username', { username });
         expect(res.status).toBe(400);
-        expect(f.calls.update).toEqual([]);
+        expect(f.calls.tx).toEqual([]);
       },
     );
 
     it('duplicado (23505) → 409 "Ese usuario ya existe."', async () => {
-      f.update = { data: null, error: { code: '23505' } };
+      f.dbError = { code: '23505' };
       const res = await call('PATCH', '/username', { username: 'Nuevo' });
       expect(res.status).toBe(409);
       expect(await errorOf(res)).toBe('Ese usuario ya existe.');
     });
 
-    it('otro error o sin fila → 500', async () => {
-      f.update = { data: null, error: { code: 'XX' } };
+    it('otro error o sin fila de perfil → 500', async () => {
+      f.dbError = { code: 'XX' };
       expect((await call('PATCH', '/username', { username: 'Nuevo' })).status).toBe(500);
-      f.update = { data: null, error: null };
+      expect(logged).toHaveBeenCalled();
+      f = { ...fresh(), updated: [] };
+      expect((await call('PATCH', '/username', { username: 'Nuevo' })).status).toBe(500);
+    });
+
+    it('sin DATABASE_URL → 500', async () => {
+      f.dbNull = true;
       expect((await call('PATCH', '/username', { username: 'Nuevo' })).status).toBe(500);
     });
   });
@@ -266,25 +293,54 @@ describe('createProfileRouter', () => {
       expect(f.calls.deleted).toEqual([]);
     });
 
-    it('borra el id de la sesión (nunca del cuerpo) y cierra la sesión local', async () => {
+    it('borra scores y perfil en Neon y luego el usuario de Supabase (id de la sesión)', async () => {
       const res = await call('DELETE', '/', { confirm: ' ana ', id: 'otro', userId: 'otro' });
       expect(res.status).toBe(204);
+      expect(f.calls.tx).toEqual([
+        [
+          { text: 'delete from scores where user_id = ?', values: ['u1'] },
+          { text: 'delete from profiles where id = ?', values: ['u1'] },
+        ],
+      ]);
       expect(f.calls.deleted).toEqual(['u1']);
+      expect(f.calls.order).toEqual(['neon', 'supabase']);
       expect(f.calls.signOut).toEqual([['session', { scope: 'local' }]]);
     });
 
-    it('perfil ausente o error de lectura → 500 y no borra', async () => {
-      f.select = { data: null, error: null };
-      expect((await call('DELETE', '/', { confirm: 'ANA' })).status).toBe(500);
-      f.select = { data: null, error: { message: 'x' } };
+    it('reintento sin perfil (Neon ya borrado): completa el borrado en Supabase', async () => {
+      f.profileRows = [];
+      const res = await call('DELETE', '/', { confirm: 'ANA' });
+      expect(res.status).toBe(204);
+      expect(f.calls.deleted).toEqual(['u1']);
+    });
+
+    it('sin perfil y sin confirmación → 400 y no borra', async () => {
+      f.profileRows = [];
+      expect((await call('DELETE', '/', { confirm: '' })).status).toBe(400);
+      expect(f.calls.deleted).toEqual([]);
+    });
+
+    it('error de Neon (lectura o borrado) → 500 y no toca Supabase', async () => {
+      f.dbError = { message: 'x' };
       expect((await call('DELETE', '/', { confirm: 'ANA' })).status).toBe(500);
       expect(f.calls.deleted).toEqual([]);
     });
 
-    it('fallo del borrado → 500 y no cierra sesión', async () => {
+    it('sin DATABASE_URL → 500 y no borra', async () => {
+      f.dbNull = true;
+      expect((await call('DELETE', '/', { confirm: 'ANA' })).status).toBe(500);
+      expect(f.calls.deleted).toEqual([]);
+    });
+
+    it('fallo del borrado en Supabase → 500, no cierra sesión y se puede reintentar', async () => {
       f.deleteUser = { error: { message: 'x' } };
       expect((await call('DELETE', '/', { confirm: 'ANA' })).status).toBe(500);
       expect(f.calls.signOut).toEqual([]);
+      expect(f.calls.order).toEqual(['neon', 'supabase']);
+
+      f.deleteUser = { error: null };
+      f.profileRows = [];
+      expect((await call('DELETE', '/', { confirm: 'ANA' })).status).toBe(204);
     });
   });
 

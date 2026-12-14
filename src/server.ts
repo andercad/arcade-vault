@@ -110,6 +110,7 @@ app.use(
     sessionClient,
     authClient: (req, res) => createAuthActionClient(requireSupabaseEnv(), req, res),
     adminClient: () => createAdminClient(requireSupabaseEnv()),
+    getDb,
   }),
 );
 

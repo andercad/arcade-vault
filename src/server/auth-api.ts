@@ -23,9 +23,9 @@ export interface AuthDeps {
   sessionClient: (req: Request, res: Response) => DbClient | null;
   /** Clave secreta + IP del jugador: SOLO para `auth.*` de sign-up/sign-in (SPEC 17). */
   authClient: (req: Request, res: Response) => DbClient;
-  /** Clave secreta sin sesión: solo `email_for_username`. */
+  /** Clave secreta sin sesión: solo `auth.admin.getUserById` (usuario → email). */
   adminClient: () => DbClient;
-  /** Cliente de Neon (perfiles). */
+  /** Cliente de Neon (perfiles: usuario libre y usuario → id). */
   getDb: DbFactory;
   /** Origen público fijo (`SITE_URL`); nunca se deriva de `Origin`/`Host`. */
   siteUrl: string;
@@ -69,6 +69,27 @@ function authFailure(
   fail(res, 500, GENERIC_ERROR);
 }
 
+/**
+ * Email del usuario con ese username: id en Neon (`profiles`) y email en Supabase Auth.
+ * `null` si no existe (perfil o usuario de Auth). Lanza si la BD o Auth fallan.
+ */
+async function emailForUsername(deps: AuthDeps, username: string): Promise<string | null> {
+  const db = deps.getDb();
+  if (!db) throw new Error('DATABASE_URL no configurada');
+  const rows = (await db`select id from profiles where username = ${username.toUpperCase()}`) as {
+    id: string;
+  }[];
+  const id = rows[0]?.id;
+  if (!id) return null;
+
+  const { data, error } = await deps.adminClient().auth.admin.getUserById(id);
+  if (error) {
+    if (error.code === 'user_not_found') return null;
+    throw error;
+  }
+  return data.user?.email ?? null;
+}
+
 /** Rutas `/api/auth/*` del BFF. La sesión vive en cookies `httpOnly`, nunca en el navegador. */
 export function createAuthRouter(deps: AuthDeps): Router {
   const router = Router();
@@ -95,19 +116,11 @@ export function createAuthRouter(deps: AuthDeps): Router {
     if (invalid) return fail(res, 400, invalid);
 
     try {
-      // `profiles` es de lectura pública: comprueba que el usuario esté libre.
-      const supabase = deps.sessionClient(req, res);
-      if (!supabase) return fail(res, 500, GENERIC_ERROR);
-      const { data: taken, error: lookupError } = await supabase
-        .from('profiles')
-        .select('id')
-        .eq('username', username.toUpperCase())
-        .maybeSingle();
-      if (lookupError) {
-        console.error('[auth] Error al comprobar el usuario:', lookupError);
-        return fail(res, 500, GENERIC_ERROR);
-      }
-      if (taken) return fail(res, 409, 'Ese usuario ya existe.');
+      // Comprueba en Neon que el usuario esté libre.
+      const db = deps.getDb();
+      if (!db) return fail(res, 500, GENERIC_ERROR);
+      const taken = await db`select 1 from profiles where username = ${username.toUpperCase()}`;
+      if (taken.length > 0) return fail(res, 409, 'Ese usuario ya existe.');
 
       const { data, error } = await deps.authClient(req, res).auth.signUp({
         email,
@@ -140,13 +153,10 @@ export function createAuthRouter(deps: AuthDeps): Router {
     try {
       let email = identifier;
       if (!identifier.includes('@')) {
-        const { data, error } = await deps
-          .adminClient()
-          .rpc('email_for_username', { p_username: identifier });
-        if (error) throw error;
+        const resolved = await emailForUsername(deps, identifier);
         // Usuario inexistente: mismo mensaje que contraseña mala (no enumerar).
-        if (!data) return fail(res, 401, INVALID_CREDENTIALS);
-        email = data;
+        if (!resolved) return fail(res, 401, INVALID_CREDENTIALS);
+        email = resolved;
       }
 
       const { error } = await deps
