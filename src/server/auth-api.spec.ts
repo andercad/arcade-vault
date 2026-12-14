@@ -90,6 +90,9 @@ describe('createAuthRouter', () => {
       f.signOutCalled++;
       return Promise.resolve(f.signOutResult);
     },
+    // OAuth no pasa por auth-api (lo prueba auth-navigation).
+    socialSignInUrl: () => Promise.reject(new Error('no usado')),
+    completeSocialSignIn: () => Promise.reject(new Error('no usado')),
   };
 
   /** Neon falso: perfil ANDER, usuario libre (sign-up) y username → email (sign-in). */

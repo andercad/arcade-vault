@@ -338,9 +338,16 @@ Recortes y decisiones que se derivan:
 - **Adaptador:** API HTTP directa desde el BFF (sin `@neondatabase/auth/server`, que es beta).
 - **Sin `NEON_AUTH_COOKIE_SECRET` (paso 3):** el token de sesión ya viene firmado por Better Auth y el BFF no cachea la sesión, así que ese secreto (propio del SDK de Next) no se usa. El BFF guarda el token en su cookie `av_session`.
 
+- **Flujo OAuth (paso 5), leído del SDK `@neondatabase/auth` 0.7 y probado el inicio con `curl`:**
+  - `POST /sign-in/social` `{ provider, callbackURL, errorCallbackURL }` → `{ url }` y dos `Set-Cookie` de reto (`__Secure-neon-auth.session_challenge` y la grafía antigua `session_challange`, 10 min).
+  - El BFF guarda el reto en su cookie `av_oauth` (`httpOnly`, `SameSite=Lax`) y redirige a `url`.
+  - Tras el proveedor, Neon Auth vuelve a `callbackURL` con `?neon_auth_session_verifier=<v>`.
+  - El BFF hace `GET /get-session?neon_auth_session_verifier=<v>` con las dos cookies de reto y recibe el token de sesión; borra `av_oauth` (un solo uso).
+  - Fallo del proveedor → `errorCallbackURL` (`/auth/callback?error=oauth`) → `/login?error=oauth`.
+- **Recorte: sin `/login?confirmed=1`.** La confirmación de email es por código, no por enlace; el callback solo atiende OAuth.
+
 Pendiente de confirmar al implementar (no bloquea el paso 1):
 
-- Flujo de vuelta de OAuth (verificador de sesión) con Google y GitHub: paso 5.
 - Cabeceras de IP que Neon Auth acepta: paso 3 (si no las acepta, se anota como recorte).
 - Límite de intentos y de reenvío del OTP: paso 4.
 

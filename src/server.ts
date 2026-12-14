@@ -103,11 +103,7 @@ const getDb = createDbFactory();
 app.use('/api', createCsrfMiddleware(siteUrl));
 
 // Auth (SPEC 26): sesión en cookies httpOnly.
-app.use(
-  '/api/auth',
-  express.json(),
-  createAuthRouter({ authProvider, getDb }),
-);
+app.use('/api/auth', express.json(), createAuthRouter({ authProvider, getDb }));
 
 // Perfil (SPEC 26): usuario, contraseña y borrado; el id sale siempre de la sesión.
 app.use(
@@ -149,7 +145,7 @@ app.use(
 );
 
 // Rutas Express de navegación de auth (OAuth y callback); el resto de /auth/* es de Angular.
-app.use('/auth', createAuthNavigationRouter({ sessionClient, siteUrl }));
+app.use('/auth', createAuthNavigationRouter({ authProvider }));
 
 // Sesión: refresca cookies, deja res.locals.user y protege /perfil (302 a /login).
 app.use(createSessionMiddleware(authProvider, getDb));

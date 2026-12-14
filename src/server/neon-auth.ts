@@ -58,13 +58,35 @@ export interface AuthProvider {
   resetPasswordWithOtp(email: string, otp: string, password: string): Promise<AuthResult<null>>;
   /** Cierra la sesión en Neon Auth y borra siempre la cookie del BFF. */
   signOut(): Promise<AuthResult<null>>;
+  /**
+   * Inicia OAuth: devuelve la URL de Neon Auth a la que redirigir y guarda el reto de sesión
+   * en la cookie `av_oauth`. Al terminar, Neon Auth vuelve a `${siteUrl}/auth/callback`.
+   */
+  socialSignInUrl(provider: SocialProvider): Promise<AuthResult<{ url: string }>>;
+  /** Canjea el verificador del callback (con el reto de `av_oauth`) por la sesión del BFF. */
+  completeSocialSignIn(verifier: string): Promise<AuthResult<null>>;
 }
+
+/** Proveedores OAuth admitidos. */
+export type SocialProvider = 'google' | 'github';
 
 /** Fábrica del proveedor de una petición; `null` si falta la configuración. */
 export type AuthProviderFactory = (req: Request, res: Response) => AuthProvider | null;
 
 /** Cookie de sesión del BFF: guarda el token de Neon Auth; el navegador no lo lee. */
 export const SESSION_COOKIE = 'av_session';
+
+/** Cookie del BFF con el reto de OAuth (vive solo lo que dura el flujo). */
+export const OAUTH_COOKIE = 'av_oauth';
+/** Nombres con los que Neon Auth emite el reto de OAuth (el segundo es la grafía antigua). */
+const CHALLENGE_COOKIES = [
+  '__Secure-neon-auth.session_challenge',
+  '__Secure-neon-auth.session_challange',
+];
+/** Vigencia por defecto del reto de OAuth (Neon Auth: 10 min). */
+const CHALLENGE_MAX_AGE = 600;
+/** Valor admitido del verificador de OAuth. */
+const VERIFIER_PATTERN = /^[A-Za-z0-9._~-]{1,512}$/;
 
 /** Nombres con los que Neon Auth emite el token de sesión (con y sin prefijo `__Secure-`). */
 const UPSTREAM_COOKIES = ['__Secure-neon-auth.session_token', 'neon-auth.session_token'];
@@ -187,6 +209,40 @@ class NeonAuthHttp implements AuthProvider {
     return error ? { data: null, error } : { data: null, error: null };
   }
 
+  async socialSignInUrl(provider: SocialProvider): Promise<AuthResult<{ url: string }>> {
+    const callback = `${this.env.siteUrl}/auth/callback`;
+    const { json, error } = await this.call('POST', '/sign-in/social', {
+      provider,
+      callbackURL: callback,
+      errorCallbackURL: `${callback}?error=oauth`,
+    });
+    if (error) return { data: null, error };
+    const url = (json as { url?: unknown } | null)?.url;
+    if (typeof url !== 'string' || !url.startsWith('https://')) {
+      return { data: null, error: { code: 'UNKNOWN_ERROR', status: 502 } };
+    }
+    return { data: { url }, error: null };
+  }
+
+  async completeSocialSignIn(verifier: string): Promise<AuthResult<null>> {
+    const challenge = readCookie(this.req, OAUTH_COOKIE);
+    const valid = challenge !== null && TOKEN_PATTERN.test(challenge);
+    if (!VERIFIER_PATTERN.test(verifier) || !valid) {
+      return { data: null, error: { code: 'INVALID_OAUTH_STATE', status: 400 } };
+    }
+    // El reto es de un solo uso: se borra pase lo que pase.
+    this.writeCookie(OAUTH_COOKIE, '', 0);
+    const extra = CHALLENGE_COOKIES.map((name) => `${name}=${challenge}`).join('; ');
+    const query = `?neon_auth_session_verifier=${encodeURIComponent(verifier)}`;
+    const { json, error } = await this.call('GET', `/get-session${query}`, undefined, extra);
+    if (error) return { data: null, error };
+    const id = (json as { user?: { id?: unknown } } | null)?.user?.id;
+    if (typeof id !== 'string') {
+      return { data: null, error: { code: 'INVALID_OAUTH_STATE', status: 400 } };
+    }
+    return { data: null, error: null };
+  }
+
   // ========== Private methods ==========
 
   /** POST que solo interesa por su éxito o error. */
@@ -206,10 +262,12 @@ class NeonAuthHttp implements AuthProvider {
     method: 'GET' | 'POST',
     path: string,
     body?: unknown,
+    extraCookies?: string,
   ): Promise<{ json: unknown; error: AuthError | null }> {
     const headers: Record<string, string> = { Origin: this.env.siteUrl };
     const token = this.token();
-    if (token) headers['Cookie'] = `${UPSTREAM_COOKIE}=${token}`;
+    const cookies = [token ? `${UPSTREAM_COOKIE}=${token}` : '', extraCookies ?? ''].filter(Boolean);
+    if (cookies.length) headers['Cookie'] = cookies.join('; ');
     const ip = clientIp(this.req);
     if (ip) headers['X-Forwarded-For'] = ip;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -243,16 +301,25 @@ class NeonAuthHttp implements AuthProvider {
     // comas y rompería las fechas de `Expires`.
     for (const line of response.headers.getSetCookie()) {
       const cookie = parseSetCookie(line);
-      if (!cookie || !UPSTREAM_COOKIES.includes(cookie.name)) continue;
-      this.writeSession(cookie.value, cookie.maxAge ?? DEFAULT_MAX_AGE);
+      if (!cookie) continue;
+      if (UPSTREAM_COOKIES.includes(cookie.name)) {
+        this.writeSession(cookie.value, cookie.maxAge ?? DEFAULT_MAX_AGE);
+      } else if (cookie.name === CHALLENGE_COOKIES[0] && TOKEN_PATTERN.test(cookie.value)) {
+        this.writeCookie(OAUTH_COOKIE, cookie.value, cookie.maxAge ?? CHALLENGE_MAX_AGE);
+      }
     }
   }
 
   /** Escribe la cookie del BFF (`httpOnly`, `SameSite=Lax`); valor vacío o `maxAge ≤ 0` la borra. */
   private writeSession(value: string, maxAge: number): void {
+    this.writeCookie(SESSION_COOKIE, value, maxAge);
+  }
+
+  /** Escribe una cookie propia del BFF (`httpOnly`, `SameSite=Lax`); vacía o `maxAge ≤ 0` la borra. */
+  private writeCookie(name: string, value: string, maxAge: number): void {
     const clear = !value || maxAge <= 0;
     const parts = [
-      `${SESSION_COOKIE}=${clear ? '' : value}`,
+      `${name}=${clear ? '' : value}`,
       'Path=/',
       `Max-Age=${clear ? 0 : Math.floor(maxAge)}`,
       'HttpOnly',

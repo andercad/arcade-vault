@@ -319,4 +319,131 @@ describe('createNeonAuth', () => {
       );
     });
   });
+
+  describe('OAuth (Google y GitHub)', () => {
+    const challengeCookies = [
+      '__Secure-neon-auth.session_challenge=ch.1; Max-Age=600; Path=/; HttpOnly; Secure',
+      '__Secure-neon-auth.session_challange=ch.1; Max-Age=600; Path=/; HttpOnly; Secure',
+    ];
+
+    it('socialSignInUrl devuelve la URL y guarda el reto en la cookie del BFF', async () => {
+      const url = 'https://auth.test/neondb/auth/sign-in/social/init?token=t';
+      const fetchImpl = vi.fn().mockResolvedValue(reply({ url }, { cookies: challengeCookies }));
+      const { res, cookies } = fakeRes();
+      const auth = createNeonAuth(env, fakeReq(), res, fetchImpl);
+
+      expect(await auth.socialSignInUrl('github')).toEqual({ data: { url }, error: null });
+      const [target, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
+      expect(target).toBe('https://auth.test/neondb/auth/sign-in/social');
+      expect(JSON.parse(init.body as string)).toEqual({
+        provider: 'github',
+        callbackURL: 'https://arcade.test/auth/callback',
+        errorCallbackURL: 'https://arcade.test/auth/callback?error=oauth',
+      });
+      expect(cookies).toHaveLength(1);
+      expect(cookies[0]).toContain('av_oauth=ch.1; Path=/; Max-Age=600; HttpOnly; SameSite=Lax');
+    });
+
+    it('socialSignInUrl con proveedor no habilitado → AuthError', async () => {
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValue(reply({ code: 'PROVIDER_NOT_SUPPORTED' }, { status: 400 }));
+      const { res } = fakeRes();
+      const result = await createNeonAuth(env, fakeReq(), res, fetchImpl).socialSignInUrl('github');
+      expect(result.error).toEqual({ code: 'PROVIDER_NOT_SUPPORTED', status: 400 });
+    });
+
+    it('socialSignInUrl con URL no https o ausente → UNKNOWN_ERROR', async () => {
+      for (const body of [{}, { url: 'http://evil.test' }, { url: 7 }]) {
+        const fetchImpl = vi.fn().mockResolvedValue(reply(body));
+        const { res } = fakeRes();
+        const result = await createNeonAuth(env, fakeReq(), res, fetchImpl).socialSignInUrl(
+          'google',
+        );
+        expect(result.error).toEqual({ code: 'UNKNOWN_ERROR', status: 502 });
+      }
+    });
+
+    it('completeSocialSignIn canjea el verificador con el reto y abre sesión', async () => {
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValue(
+          reply(
+            { session: {}, user },
+            { cookies: ['__Secure-neon-auth.session_token=s.1; Max-Age=60'] },
+          ),
+        );
+      const { res, cookies } = fakeRes();
+      const auth = createNeonAuth(env, fakeReq(`${'av_oauth'}=ch.1`), res, fetchImpl);
+
+      expect(await auth.completeSocialSignIn('ver-123')).toEqual({ data: null, error: null });
+      const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe(
+        'https://auth.test/neondb/auth/get-session?neon_auth_session_verifier=ver-123',
+      );
+      expect(init.method).toBe('GET');
+      expect(init.headers).toMatchObject({
+        Origin: 'https://arcade.test',
+        Cookie:
+          '__Secure-neon-auth.session_challenge=ch.1; __Secure-neon-auth.session_challange=ch.1',
+      });
+      expect(cookies.some((c) => c.startsWith('av_oauth=; Path=/; Max-Age=0'))).toBe(true);
+      expect(cookies.some((c) => c.startsWith(`${SESSION_COOKIE}=s.1; Path=/; Max-Age=60`))).toBe(
+        true,
+      );
+    });
+
+    it('completeSocialSignIn sin reto o con verificador de forma inválida no llama a Neon Auth', async () => {
+      for (const [cookie, verifier] of [
+        [undefined, 'ver'],
+        ['av_oauth=ch.1', 'a b'],
+        ['av_oauth=ch.1', 'x&y=1'],
+        ['av_oauth=ch.1', ''],
+      ] as const) {
+        const fetchImpl = vi.fn();
+        const { res } = fakeRes();
+        const result = await createNeonAuth(
+          env,
+          fakeReq(cookie),
+          res,
+          fetchImpl,
+        ).completeSocialSignIn(verifier);
+        expect(result.error).toEqual({ code: 'INVALID_OAUTH_STATE', status: 400 });
+        expect(fetchImpl).not.toHaveBeenCalled();
+      }
+    });
+
+    it('completeSocialSignIn con verificador caducado (sin usuario) → INVALID_OAUTH_STATE', async () => {
+      const fetchImpl = vi.fn().mockResolvedValue(reply(null));
+      const { res, cookies } = fakeRes();
+      const result = await createNeonAuth(
+        env,
+        fakeReq('av_oauth=ch.1'),
+        res,
+        fetchImpl,
+      ).completeSocialSignIn('ver');
+      expect(result.error).toEqual({ code: 'INVALID_OAUTH_STATE', status: 400 });
+      expect(cookies.some((c) => c.startsWith('av_oauth=; Path=/; Max-Age=0'))).toBe(true);
+    });
+
+    it('completeSocialSignIn con error de Neon Auth o de red → AuthError', async () => {
+      const upstream = vi.fn().mockResolvedValue(reply({ code: 'INVALID_TOKEN' }, { status: 401 }));
+      const a = await createNeonAuth(
+        env,
+        fakeReq('av_oauth=ch.1'),
+        fakeRes().res,
+        upstream,
+      ).completeSocialSignIn('v');
+      expect(a.error).toEqual({ code: 'INVALID_TOKEN', status: 401 });
+
+      const down = vi.fn().mockRejectedValue(new Error('down'));
+      const b = await createNeonAuth(
+        env,
+        fakeReq('av_oauth=ch.1'),
+        fakeRes().res,
+        down,
+      ).completeSocialSignIn('v');
+      expect(b.error?.code).toBe('NETWORK_ERROR');
+    });
+  });
 });
