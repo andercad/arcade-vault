@@ -32,7 +32,7 @@ Sustituye `<slug>`, `<Juego>` y los datos entre `<>` por los del juego.
 **Fuera de alcance (specs futuras):**
 
 - <Extras del original no portados: menús, skins, sonido, selector de nivel…>
-- Gestos sobre el canvas, cambios de reglas/balance, Supabase Auth, otros juegos, tests.
+- Gestos sobre el canvas, cambios de reglas/balance, Neon Auth, otros juegos, tests.
 
 ## Modelo de datos
 
@@ -44,7 +44,7 @@ export function create<Juego>Game(canvas: HTMLCanvasElement, callbacks: ...): ..
 ```
 
 ```sql
--- docs/supabase/migrations/NNNN_seed_<slug>.sql
+-- docs/neon/migrations/NNNN_seed_<slug>.sql
 insert into public.games (id, title, short, long, cat, cover, color, sort_order)
 -- <color> = CATEGORY_COLOR[<CAT>] (SPEC 15), no se elige
 values ('<slug>', '<TÍTULO>', '<short>', '<long>', '<CAT>', 'cover-<slug>', '<color>', <n>);
@@ -99,8 +99,8 @@ Cada paso lleva dos listas: **Acciones** y **Verificaciones** (observables: coma
      - Con emulación táctil aparece el mando.
 7. **Migración seed.**
    - **Acciones:**
-     - Crear `docs/supabase/migrations/NNNN_seed_<slug>.sql` con el `color` de `CATEGORY_COLOR[<CAT>]` (mapa de `checklist.md`).
-     - Aplicarla con `apply_migration`.
+     - Crear `docs/neon/migrations/NNNN_seed_<slug>.sql` con el `color` de `CATEGORY_COLOR[<CAT>]` (mapa de `checklist.md`).
+     - Aplicarla en la rama `develop` de Neon (MCP de Neon, `branch_id` explícito).
      - Regenerar `database.types.ts` si hace falta.
    - **Verificaciones:**
      - `list_migrations` muestra la migración.

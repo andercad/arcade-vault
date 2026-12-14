@@ -41,8 +41,6 @@ yarn-error.log*
 # vercel
 .vercel
 
-# supabase cli (lo crea `supabase link`)
-docs/supabase/.temp/
 
 # typescript
 *.tsbuildinfo

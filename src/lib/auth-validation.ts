@@ -3,7 +3,7 @@
 export const USERNAME_RE = /^[A-Za-z0-9_]{3,10}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const MIN_PASSWORD = 8;
-// SPEC 17: mismo set de símbolos que Supabase: !@#$%^&*()_+-=[]{};'\:"|<>?,./`~
+// SPEC 17: set de símbolos aceptado: !@#$%^&*()_+-=[]{};'\:"|<>?,./`~
 const PASSWORD_SYMBOL_RE = /[!@#$%^&*()_+\-=[\]{};'\\:"|<>?,./`~]/;
 
 export const isValidEmail = (email: string) => EMAIL_RE.test(email);
@@ -17,7 +17,7 @@ export const USERNAME_ERROR = 'Usuario: 3 a 10 caracteres (letras, números o _)
 export const EMAIL_ERROR = 'Introduce un correo electrónico válido.';
 export const PASSWORD_ERROR = `La contraseña debe tener al menos ${MIN_PASSWORD} caracteres, con minúscula, mayúscula, número y símbolo.`;
 
-// Misma regla que Supabase Auth (longitud + minúscula, mayúscula, dígito y símbolo).
+// Regla de contraseña (longitud + minúscula, mayúscula, dígito y símbolo).
 export function validatePassword(password: string): string | null {
   if (
     password.length < MIN_PASSWORD ||

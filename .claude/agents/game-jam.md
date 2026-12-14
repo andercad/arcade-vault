@@ -18,8 +18,8 @@ Solo escribes specs en `docs/specs/game-jam/`. No tocas código, migraciones, `d
 - Cada juego es un **motor TypeScript sin Angular** en `src/lib/<game-id>/` (`constants.ts`, `utils.ts`, `types.ts`, `engine.ts` + `entities.ts`/`levels.ts`/`sprites.ts`/`skins.ts` si aplica). Exporta `create<Name>Game(canvas, callbacks)`.
 - Contrato común en `src/lib/game-engine.ts` (`GameEngine`, `GameSnapshot`, `GameCallbacks`, `GameOption`, `HudItem`). El juego lo cumple mediante un **adaptador** `<id>Snapshot` (snapshot → `hud[]`) en `src/lib/game-registry.ts`.
 - Alta de juego = nueva entrada en `GAME_REGISTRY` (`id`, `width`, `height`, `aria`, `options?`, `create`). **No** se crea componente Angular ni página por juego: `src/app/play/components/game-player/game-player.ts` + `src/app/play/components/game-canvas/game-canvas.ts` y la ruta `/juegos/:id/jugar` son genéricos.
-- Datos: tablas `games` y `scores` (Supabase), migración seed `docs/supabase/migrations/NNNN_seed_<game-id>.sql`. Guardado con `POST /api/scores` (`ScoresService`), ya invocado por `GamePlayer`.
-- Stack: Angular 22 (SSR, standalone, signals), Tailwind 4, TypeScript, Supabase vía BFF Express (`src/server/`). No añadir librerías sin justificación explícita.
+- Datos: tablas `games` y `scores` (Neon), migración seed `docs/neon/migrations/NNNN_seed_<game-id>.sql`. Guardado con `POST /api/scores` (`ScoresService`), ya invocado por `GamePlayer`.
+- Stack: Angular 22 (SSR, standalone, signals), Tailwind 4, TypeScript, Neon vía BFF Express (`src/server/`). No añadir librerías sin justificación explícita.
 
 ## Reglas obligatorias
 
@@ -28,7 +28,7 @@ Solo escribes specs en `docs/specs/game-jam/`. No tocas código, migraciones, `d
    - `.claude/skills/spec/SKILL.md` y `template.md` — formato base de cualquier spec
    - `docs/specs/07-tetris.md`, `docs/specs/08-arkanoid.md`, `docs/specs/09-snake.md` — referencia de formato y nivel de detalle
    - `src/lib/game-engine.ts` y `src/lib/game-registry.ts` — contrato y registro reales
-   - `docs/supabase/migrations/` (Glob) — para saber el siguiente `NNNN` libre
+   - `docs/neon/migrations/` (Glob) — para saber el siguiente `NNNN` libre
    - `docs/specs/game-jam/**` — specs existentes (no repetir juego ni ID)
 
 2. **Define antes de escribir:**
@@ -104,7 +104,7 @@ Solo escribes specs en `docs/specs/game-jam/`. No tocas código, migraciones, `d
    - Cada spec debe ser autocontenido y ejecutable por `/spec-impl` sin más contexto
    - No inventar dependencias ni archivos fuera de la arquitectura anterior
    - Si el tema sugiere una mecánica ya implementada (Asteroids, Tetris, Arkanoid, Snake), variar la mecánica o elegir un género diferente
-   - "Fuera de alcance" siempre incluye: controles táctiles/mobile, Supabase Auth, cambios de esquema en `games`/`scores`, tests automatizados
+   - "Fuera de alcance" siempre incluye: controles táctiles/mobile, Neon Auth, cambios de esquema en `games`/`scores`, tests automatizados
    - El número de vidas debe estar justificado en Decisiones (sin vidas = mecánica clásica de una sola oportunidad; N vidas = mecánica original). Si hay vidas, van en `hud` como item `lives`, y el snapshot con 0 vidas precede a `onGameOver`
    - Cada spec incluye `Riesgos` y `Qué no está en esta spec`
 

@@ -35,7 +35,7 @@ Reglas que toda spec generada por `/add-game` debe respetar. Si el código actua
 
 ## Datos y leaderboard
 
-- El juego entra al catálogo **solo por migración**: `docs/supabase/migrations/NNNN_seed_<slug>.sql` con `insert into public.games` (`id` = slug, `cat` y `color` = el par del mapa "Color por categoría" (`games_cat_color_check`), `cover` = `cover-<slug>`, `sort_order` = siguiente libre). Aplicar con `apply_migration`; comprobar con `list_migrations` y `get_advisors`.
+- El juego entra al catálogo **solo por migración**: `docs/neon/migrations/NNNN_seed_<slug>.sql` con `insert into public.games` (`id` = slug, `cat` y `color` = el par del mapa "Color por categoría" (`games_cat_color_check`), `cover` = `cover-<slug>`, `sort_order` = siguiente libre). Aplicar en la rama `develop` de Neon con el MCP de Neon (`prepare_database_migration`/`run_sql`, siempre con `branch_id` explícito); comprobar con `get_database_tables`.
 - Sin cambios de esquema en `games`/`scores`/`game_stats`; si hace falta otro, es otra spec.
 - Guardado con `POST /api/scores` (`ScoresService`) solo con sesión (el `player_name` lo pone el servidor desde `profiles`; el invitado juega pero no guarda); fallo → "NO SE PUDO GUARDAR · REINTENTA".
 - Puntuación entera entre 0 y 1.000.000 (CHECK de BD); si el juego puede superar ese rango, decidirlo en la spec.
@@ -66,7 +66,7 @@ Criterio de aceptación: la tarjeta de `/juegos` muestra el botón JUGAR con el 
 ## Criterios de aceptación genéricos (copiar y adaptar)
 
 - [ ] `npm run build` y `npm run lint` sin errores.
-- [ ] Migración presente en `docs/supabase/migrations/` y en `list_migrations`; `games` contiene la fila nueva con los datos de la spec; `get_advisors` (security) sin avisos críticos.
+- [ ] Migración presente en `docs/neon/migrations/` y aplicada en `develop` de Neon; `games` contiene la fila nueva con los datos de la spec.
 - [ ] `/juegos` muestra la tarjeta con su portada; `/juegos/<slug>` carga y "JUGAR AHORA" lleva a `/juegos/<slug>/jugar`.
 - [ ] El canvas arranca sin errores en la consola ni hydration warnings.
 - [ ] Controles del juego funcionan; la página no hace scroll con las teclas del juego.

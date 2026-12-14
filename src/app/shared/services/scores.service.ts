@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { map, type Observable } from 'rxjs';
 import type { RecentScoreView, TopTodayRow } from '@shared/models/scores';
 
-/** Actividad de puntuaciones a través del BFF (`/api/scores/*`); el navegador no habla con Supabase. */
+/** Actividad de puntuaciones a través del BFF (`/api/scores/*`); el navegador no habla con Neon. */
 @Injectable({ providedIn: 'root' })
 export class ScoresService {
   // ========== Dependencies ==========
