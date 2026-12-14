@@ -59,3 +59,7 @@ select k, v from (
 -- select grantee, table_name, column_name, privilege_type
 --   from information_schema.column_privileges
 --   where grantee = 'arcade_app' and table_schema = 'neon_auth';                      -- SELECT de id, email, image, userId, providerId
+--
+-- Tras la SPEC 36 (migración 0004): la 0003 quitó scores_user_id_fkey y la 0004 la recrea (cascade)
+-- select conname, pg_get_constraintdef(oid) from pg_constraint
+--   where conname in ('profiles_id_fkey', 'scores_user_id_fkey');                       -- 2 filas, REFERENCES neon_auth."user"(id) ON DELETE CASCADE
