@@ -14,4 +14,9 @@ export class NavigationService {
   assign(url: string): void {
     this.document.defaultView?.location.assign(url);
   }
+
+  /** Recarga la página actual (no-op fuera del navegador). */
+  reload(): void {
+    this.document.defaultView?.location.reload();
+  }
 }

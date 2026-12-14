@@ -1,0 +1,27 @@
+:host {
+  display: block;
+}
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 8px 16px;
+  background: #06222a;
+  border-bottom: 1px solid var(--cyan);
+}
+.text {
+  margin: 0;
+  font-size: 9px;
+  color: var(--ink);
+  text-align: center;
+}
+.btn {
+  min-height: 28px;
+  padding: 6px 14px;
+}
+.btn:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+}
