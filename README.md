@@ -23,13 +23,13 @@ Skill propia `/spec-impl-game` (`.claude/skills/spec-impl-game/`): implementa la
 
 App Angular 22 (SSR, standalone, signals, zoneless) en la raíz del repo, con un BFF Express (`src/server/`) y Supabase. Desde la SPEC 29 es la única app: la migración Next → Angular (SPEC 24-29) terminó y Next solo queda en el historial de git (la URL antigua redirige con 308).
 
-Juegos jugables: Asteroids, Tetris, Arkanoid, Snake y Frogger, cada uno con motor TS en `src/lib/<juego>/`, registrado en `src/lib/game-registry.ts` y con leaderboard en Supabase. Lista detallada: `docs/references/implemented-games.md`.
+Juegos jugables: Asteroids, Tetris, Arkanoid, Snake y Frogger, cada uno con motor TS en `src/lib/<juego>/`, registrado en `src/lib/game-registry.ts` y con leaderboard en Neon. Lista detallada: `docs/references/implemented-games.md`.
 
 Rutas: `/` home · `/juegos` biblioteca · `/juegos/:id` detalle · `/juegos/:id/jugar` (reproductor con canvas, HUD, skins, pausa, fin y mando táctil MK-II; el menú de fin enlaza a `/salon-de-la-fama?juego=<id>`) · `/salon-de-la-fama` (pestañas ARIA; `?juego=<id>` elige la inicial) · `/login` (email o usuario + contraseña, registro con confirmación, Google/GitHub, recuperar contraseña, invitado) · `/perfil` (avatar, username, contraseña y eliminar cuenta; sin sesión → `/login`) · `/auth/oauth/:provider`, `/auth/callback` y `/auth/reset-password` · `/about` (contacto con Resend).
 
-Autenticación (SPEC 16-20, 26): Supabase Auth con confirmación de email, perfil `profiles` (username único) y `scores.user_id` `not null` (solo los jugadores con sesión guardan puntuación; el invitado juega pero no guarda). La sesión vive en cookies `httpOnly` gestionadas por el BFF; el navegador solo llama a `/api/*` y a `/auth/oauth/:provider`/`/auth/callback`, nunca a Supabase. CSRF por `Origin` = `SITE_URL` + solo JSON. Endpoints de lectura (clave publicable, sin sesión): `GET /api/games`, `/api/games/:id`, `/api/games/:id/scores?limit=N` (1-12, defecto 10), `/api/scores/recent` y `/api/scores/top-today`. En el panel de Supabase: "Confirm email" activado, proveedores Google/GitHub y Redirect URLs `<SITE_URL>/auth/callback` y `/auth/reset-password`.
+Autenticación (SPEC 16-20, 26): Supabase Auth con confirmación de email, perfil `profiles` (username único) y `scores.user_id` `not null` (solo los jugadores con sesión guardan puntuación; el invitado juega pero no guarda). La sesión vive en cookies `httpOnly` gestionadas por el BFF; el navegador solo llama a `/api/*` y a `/auth/oauth/:provider`/`/auth/callback`, nunca a Supabase ni a Neon. CSRF por `Origin` = `SITE_URL` + solo JSON. Endpoints de lectura (SQL sobre Neon con `DATABASE_URL`, sin sesión): `GET /api/games`, `/api/games/:id`, `/api/games/:id/scores?limit=N` (1-12, defecto 10), `/api/scores/recent` y `/api/scores/top-today`. En el panel de Supabase: "Confirm email" activado, proveedores Google/GitHub y Redirect URLs `<SITE_URL>/auth/callback` y `/auth/reset-password`.
 
-Estructura: `src/app/` (una funcionalidad por carpeta con `pages/` y `components/`, más `shared/`), `src/lib/` (motores, registro y lógica compartida con el servidor), `src/server/` (BFF), `docs/` (specs, references, migraciones de Supabase y scripts). Las páginas se cargan en diferido (`export default` + `loadComponent`) con `rxResource`.
+Estructura: `src/app/` (una funcionalidad por carpeta con `pages/` y `components/`, más `shared/`), `src/lib/` (motores, registro y lógica compartida con el servidor), `src/server/` (BFF), `docs/` (specs, references, migraciones de Neon (`docs/neon/`) y de Supabase (histórico), y scripts). Las páginas se cargan en diferido (`export default` + `loadComponent`) con `rxResource`.
 
 ```bash
 npm start                      # dev en http://localhost:4200
@@ -39,9 +39,9 @@ ng test --watch=false          # tests unitarios (Vitest)
 ng lint                        # angular-eslint + jsdoc + accesibilidad de plantillas
 ```
 
-Variables en `.env` (raíz, ignorado por git; plantilla `.env.example`): `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (solo servidor), `SITE_URL` (origen público sin `/` final; obligatoria en producción, en dev `http://localhost:4200`), `RESEND_API_KEY`, `CONTACT_TO_EMAIL` y `CONTACT_FROM_EMAIL`. Para medir el perf: `PERF_URL=http://localhost:4300 npm run perf`, contra el build de producción (no `ng serve`).
+Variables en `.env` (raíz, ignorado por git; plantilla `.env.example`): `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (solo servidor), `DATABASE_URL` (Neon, cadena _pooled_ del rol `arcade_app`, solo servidor; en dev apunta a la rama `develop`), `SITE_URL` (origen público sin `/` final; obligatoria en producción, en dev `http://localhost:4200`), `RESEND_API_KEY`, `CONTACT_TO_EMAIL` y `CONTACT_FROM_EMAIL`. Para medir el perf: `PERF_URL=http://localhost:4300 npm run perf`, contra el build de producción (no `ng serve`).
 
-Producción: un proyecto de Vercel (preset Other, _Root Directory_ `.`, `vercel.json`, _Production Branch_ `master`) contra Supabase prod; cambio y verificación en `docs/references/deploy/prod-runbook.md`. Deuda conocida: el contraste de color de `src/globals.css` (p. ej. `--ink-faint`) no llega a WCAG AA y se aborda en una spec de diseño.
+Producción: un proyecto de Vercel (preset Other, _Root Directory_ `.`, `vercel.json`, _Production Branch_ `master`) contra Supabase prod (Auth) y Neon prod (datos, SPEC 22); cambio y verificación en `docs/references/deploy/prod-runbook.md`. Deuda conocida: el contraste de color de `src/globals.css` (p. ej. `--ink-faint`) no llega a WCAG AA y se aborda en una spec de diseño.
 
 ## Código compartido
 
@@ -50,8 +50,8 @@ Cachés de canvas `src/lib/canvas-cache.ts` (capa estática y sprites con glow, 
 ## Tooling de Claude
 
 - Hook `PostToolUse` (plugin `angular`, `format-lint.mjs`): Prettier en cualquier archivo y ESLint `--fix` en `.js`/`.ts` tras cada Write/Edit, con el `eslint.config.js` de la raíz. Las plantillas `.html` se lintan con `npm run lint` (`ng lint`). El proyecto no define hooks propios.
-- Producción: Claude solo accede a dev por MCP; prod (Supabase + Vercel, `vercel.json`) se migra a mano con `docs/references/deploy/prod-runbook.md` (script único `prod-setup.sql` en el SQL Editor de prod) y se verifica con `docs/references/deploy/verify-prod.sql`.
-- MCP (`.mcp.json`): Supabase. Playwright MCP para validar UI (screenshots en `.playwright-screenshots/`).
+- Producción: Claude tiene lectura y escritura en dev (rama `develop` de Neon, proyecto dev de Supabase) y solo lectura en prod (rama `production` de Neon, proyecto prod de Supabase); prod (Neon + Supabase + Vercel, `vercel.json`) se migra a mano con `docs/references/deploy/prod-runbook.md` (script único `prod-setup.sql` en el SQL Editor de prod) y se verifica con `docs/references/deploy/verify-prod.sql`.
+- MCP (`.mcp.json`): Supabase y Neon (dev: rama `develop`, siempre con `branch_id` explícito). Playwright MCP para validar UI (screenshots en `.playwright-screenshots/`).
 - `/telegram-send <mensaje>` (`.claude/skills/telegram-send/`): envía texto a Telegram (Bot API `sendMessage`). Requiere `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en el bloque `env` de `.claude/settings.local.json` (ignorado por git); reiniciar Claude Code tras definirlas. En rutinas cloud (`/schedule`) ese archivo no existe: definirlas como variables del entorno cloud (claude.ai/code → Environments) y permitir red a `api.telegram.org`. Los subagentes `security-auditor`, `lighthouse-auditor`, `game-jam`, `game-planner` y `game-expander` avisan por Telegram al terminar con el skill precargado (`skills: [telegram-send]`); si falla, lo indican sin reintentar.
 - Subagente `game-planner` (`.claude/agents/game-planner.md`): planifica qué juego encaja, con memoria persistente en `.claude/agent-memory/game-planner/` y To-Do en `docs/references/game-suggestions-todo.md`. Usar antes de `/add-game`.
 - Subagente `game-expander` (`.claude/agents/game-expander.md`): propone 2-3 ideas de expansión por cada juego ya implementado solicitado (sin ids, todos); nunca propone juegos nuevos ni ideas para juegos no implementados. To-Do persistente en `docs/references/game-expansions-todo.md`; sugiere `/spec` para implementar una idea.
@@ -72,7 +72,7 @@ Cachés de canvas `src/lib/canvas-cache.ts` (capa estática y sprites con glow, 
 - `npm run build` — build SSR de producción
 - `ng test --watch=false` — tests unitarios (cobertura ≥80 %, `src/lib/**` excluido)
 - `npm run lint` — `ng lint`
-- `npm run check:secret-client` — falla si `authClient`/`adminClient` (clave secreta) se usan con `.from(`/`.rpc(` en `src/server`, o si `dist/arcade-vault/browser` contiene `SUPABASE_SECRET_KEY`/`RESEND_API_KEY` (SPEC 20/26)
+- `npm run check:secret-client` — falla si `authClient`/`adminClient` (clave secreta) se usan con `.from(`/`.rpc(` en `src/server`, o si `dist/arcade-vault/browser` contiene `SUPABASE_SECRET_KEY`/`RESEND_API_KEY`/`DATABASE_URL` (SPEC 20/22/26)
 - `npm run perf` — mide FPS y JS/frame de los 5 juegos × skins con CPU ×1/×6 (Playwright, Chromium con ventana; `PERF_URL` por defecto `:4200`, mejor contra un build servido con `PORT`; `PERF_GAMES=a,b`, `PERF_HEADLESS=1`); sale con código 1 si algún caso con ×6 queda <58 FPS (SPEC 14)
 
 ### Probar en el móvil por LAN
@@ -112,7 +112,7 @@ Las specs 01-21 y `game-jam/frogger` son históricas: describen la app Next, ret
 | `19-perfil-contrasena-y-borrar-cuenta.md`      | Cambiar contraseña (con la actual) y eliminar cuenta desde `/perfil`, sin migración                                                      |
 | `20-endurecer-auth-ip-origen-pkce.md`          | Endurece auth: IP de cabecera fiable, origen fijo (`SITE_URL`), PKCE por código, control de clave secreta                  |
 | `21-color-categoria-en-ui.md`                  | Color de categoría en la UI: etiquetas, hover de tarjeta, JUGAR AHORA, actividad y chips del filtro (`--accent`); sin migración          |
-| `22-datos-a-neon.md`                           | Borrador: datos a Neon (se reescribe para Angular tras la SPEC 29)                                                                       |
+| `22-datos-a-neon.md`                           | Datos a Neon (`games`, `scores`, `profiles`; `DATABASE_URL`, rol `arcade_app`, perfiles perezosos); Supabase solo conserva Auth          |
 | `23-auth-a-neon-auth.md`                       | Borrador: auth a Neon Auth (se reescribe para Angular tras la SPEC 29)                                                                   |
 | `24-angular-cimientos-y-reproductor.md`        | App Angular SSR con el reproductor de juegos (reutiliza `src/lib/`); primera de las SPEC 24-29                                 |
 | `25-angular-resto-de-pantallas.md`             | Angular: home, biblioteca, detalle, salón de la fama, about y login (solo UI), nav completo y BFF con 5 endpoints                        |

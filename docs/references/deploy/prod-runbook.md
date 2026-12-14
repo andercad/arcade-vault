@@ -1,6 +1,6 @@
-# Runbook: producción (Supabase prod + Vercel)
+# Runbook: producción (Neon + Supabase Auth + Vercel)
 
-Claude **no** escribe en prod: solo lee con el rol `claude_reader` (apartado 8). Todo lo demás lo haces tú en los paneles. Solo estructura + seeds (los usuarios y puntuaciones de prueba de dev no se migran).
+Claude **no** escribe en prod: solo lee (Supabase con el rol `claude_reader`, apartado 8; Neon con un acceso de solo lectura a la rama `production`). Todo lo demás lo haces tú en los paneles. Solo estructura + seeds (los usuarios y puntuaciones de prueba de dev no se migran).
 
 Producción es **un único proyecto de Vercel** (Angular, SPEC 24-29) conectado a Supabase prod. Raíz del repo = la app: _Root Directory_ `.`, preset **Other**, `vercel.json` (instalación con `npm ci`, salida `dist/arcade-vault/browser`, función `api/index.mjs`), _Production Branch_ `master`. El proyecto antiguo de Next sigue en Vercel solo para redirigir con 308 a Angular (su Git está desconectado y sin variables secretas); el 308 vive en la rama `master` anterior a la SPEC 29 y no se vuelve a desplegar.
 
@@ -19,6 +19,22 @@ El script equivale a las migraciones 0001-0012 consolidadas. No deja historial d
 ### Migraciones 0013 y 0014
 
 `prod-setup.sql` (0001-0012) **no** las incluye. Pegar a mano, en orden, `docs/supabase/migrations/0013_scores_solo_usuarios.sql` (SPEC 18: solo con sesión se guarda puntuación; **borra de forma irreversible** las puntuaciones con `user_id is null`, exportarlas antes si se quieren conservar: `select * from public.scores where user_id is null;`) y `0014_sync_player_name.sql`. Después, `verify-prod.sql` debe mostrar la policy `scores insert usuario` (y no `scores insert anónimo`) y la función `sync_scores_player_name`.
+
+### Datos en Neon (SPEC 22)
+
+Desde la SPEC 22 `games`, `scores` y `profiles` viven en Neon; Supabase prod conserva solo Auth. Las migraciones 0001-0014 de arriba y `prod-setup.sql` quedan como histórico y como **origen del volcado**. Claude no tiene acceso a prod: todo a mano.
+
+1. **Proyecto Neon**: usar la rama `production` (la predeterminada) del proyecto de Neon. No tocar la rama `develop` (es la de dev).
+2. **Esquema y rol**: en el SQL Editor de la rama `production`, ejecutar en orden `docs/neon/migrations/0001_schema.sql` y `docs/neon/migrations/0002_rol_app.sql`. Una sola vez.
+3. **Contraseña del rol**: `alter role arcade_app password '<PASSWORD>'` (valor largo y único, solo en el panel; nunca en el repo, en este archivo ni en el chat con Claude).
+4. **Congelar escrituras**: antes del volcado, desplegar o avisar para que nadie guarde puntuaciones ni cree cuentas hasta el cambio de `DATABASE_URL`.
+5. **Volcar de Supabase prod** (SQL Editor, solo lectura) `profiles` y `scores`, y generar los `insert`s (`games` ya viene del seed de `0001`): conservar `id`, `created_at` y `user_id`; `profiles` primero. Ejemplo: `select format('insert into profiles (id, username, created_at) values (%L, %L, %L);', id, username, created_at) from public.profiles;` y análogo para `scores (id, game_id, user_id, player_name, score, created_at)`.
+6. **Importar** esos `insert`s en Neon `production` dentro de una transacción (`begin; … commit;`).
+7. **Verificar**: ejecutar `docs/references/deploy/neon-verify.sql` y comprobar que los conteos de `games`, `profiles` y `scores` coinciden con los de Supabase prod y que el rol `arcade_app` no puede borrar `games` ni modificar `scores.score`.
+8. **Vercel**: añadir `DATABASE_URL` (cadena _pooled_ del rol `arcade_app` de la rama `production`; marcar **Sensitive**; solo entorno **Production**) y hacer **Redeploy**.
+9. **Comprobar**: `curl <PROD_URL>/api/games` (5 juegos), `curl "<PROD_URL>/api/games/snake/scores?limit=12"` igual que antes del corte, y el smoke de escrituras del apartado 6.
+
+Si falla: restaurar la `DATABASE_URL` anterior no sirve (Supabase ya no se lee); usar _Instant Rollback_ del apartado 7 al último despliegue previo a la SPEC 22. Supabase prod no se borra hasta cerrar la SPEC 23 y queda como respaldo de datos.
 
 ## 2. Auth (panel prod → Authentication)
 
@@ -40,6 +56,7 @@ Variables solo en entorno **Production** (desmarcar Preview y Development). Toda
 | `SUPABASE_URL`             | `https://<PROD_REF>.supabase.co`                                                          |
 | `SUPABASE_PUBLISHABLE_KEY` | clave publicable de prod (Settings → API Keys)                                            |
 | `SUPABASE_SECRET_KEY`      | clave secreta de prod; marcar **Sensitive**                                               |
+| `DATABASE_URL`             | cadena _pooled_ del rol `arcade_app` de Neon `production` (SPEC 22); marcar **Sensitive** |
 | `SITE_URL`                 | `<PROD_URL>`, sin `/` final (fija el `Origin` de CSRF y las redirecciones); obligatoria   |
 | `NG_ALLOWED_HOSTS`         | `<PROD_HOST>`                                                                             |
 | `RESEND_API_KEY`           | clave de Resend de prod; marcar **Sensitive**                                             |
@@ -65,9 +82,10 @@ Tras cambiar variables: **Redeploy** (el despliegue anterior conserva las antigu
 | Cabeceras en API y estático | igual sobre `/api/games` y `/games/snake/fruits.png`                     | las tres cabeceras, una vez cada una                                                         |
 | 404 real                    | `curl -s -o /dev/null -w "%{http_code}" <PROD_URL>/ruta-inexistente`     | 404                                                                                          |
 | `/perfil` sin sesión        | `curl -sI <PROD_URL>/perfil`                                             | 302 a `/login`                                                                               |
-| Navegador sin Supabase      | Playwright como invitado: Network en las 6 pantallas y los 5 juegos      | solo `/api/*` y `/auth/*`, nunca `supabase.co`                                               |
+| Navegador sin BD            | Playwright como invitado: Network en las 6 pantallas y los 5 juegos      | solo `/api/*` y `/auth/*`, nunca `supabase.co` ni `neon.tech`                                               |
 | Secretos fuera del JS       | `npm run check:secret-client` tras `npm run build`                       | OK                                                                                           |
-| Esquema                     | `verify-prod.sql` (rol `claude_reader`)                                  | coincide con la línea base                                                                   |
+| Esquema Auth (Supabase)     | `verify-prod.sql` (rol `claude_reader`)                                  | coincide con la línea base                                                                   |
+| Datos (Neon)                | `neon-verify.sql` en Neon `production`                                   | coincide con la línea base                                                                   |
 
 ## 6. Smoke manual de escrituras (tú)
 
