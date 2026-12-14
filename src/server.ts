@@ -106,14 +106,7 @@ app.use('/api', createCsrfMiddleware(siteUrl));
 app.use(
   '/api/auth',
   express.json(),
-  createAuthRouter({
-    authProvider,
-    sessionClient,
-    authClient: (req, res) => createAuthActionClient(requireSupabaseEnv(), req, res),
-    adminClient: () => createAdminClient(requireSupabaseEnv()),
-    getDb,
-    siteUrl,
-  }),
+  createAuthRouter({ authProvider, getDb }),
 );
 
 // Perfil (SPEC 26): usuario, contraseña y borrado; el id sale siempre de la sesión.

@@ -1,0 +1,12 @@
+.code-input {
+  font-size: 20px;
+  letter-spacing: 0.4em;
+  text-align: center;
+}
+
+.resend-btn {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  font-size: 11px;
+}

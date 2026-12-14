@@ -188,4 +188,135 @@ describe('createNeonAuth', () => {
       expect(cookies.at(-1)).toContain('Max-Age=0');
     });
   });
+
+  describe('registro, acceso y códigos (OTP)', () => {
+    const anon = (fetchImpl: ReturnType<typeof vi.fn>) =>
+      createNeonAuth(env, fakeReq(), fakeRes().res, fetchImpl as unknown as typeof fetch);
+
+    const lastCall = (fetchImpl: ReturnType<typeof vi.fn>) =>
+      fetchImpl.mock.calls[0] as [string, RequestInit];
+
+    it('signUp sin token → hasSession false; con token → true', async () => {
+      const without = vi.fn().mockResolvedValue(reply({ token: null, user }));
+      expect(await anon(without).signUp({ email: 'a@b.c', password: 'p', name: 'ANA' })).toEqual({
+        data: { hasSession: false },
+        error: null,
+      });
+      const [url, init] = lastCall(without);
+      expect(url).toBe('https://auth.test/neondb/auth/sign-up/email');
+      expect(init.method).toBe('POST');
+      expect(init.body).toBe(JSON.stringify({ email: 'a@b.c', password: 'p', name: 'ANA' }));
+      expect(init.headers).toEqual({
+        Origin: 'https://arcade.test',
+        'Content-Type': 'application/json',
+      });
+
+      const withToken = vi.fn().mockResolvedValue(reply({ token: 't', user }));
+      const result = await anon(withToken).signUp({ email: 'a@b.c', password: 'p', name: 'ANA' });
+      expect(result.data).toEqual({ hasSession: true });
+    });
+
+    it('signUp con usuario duplicado → AuthError', async () => {
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValue(
+          reply({ code: 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL' }, { status: 422 }),
+        );
+      const result = await anon(fetchImpl).signUp({ email: 'a@b.c', password: 'p', name: 'ANA' });
+      expect(result.error).toEqual({ code: 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL', status: 422 });
+    });
+
+    it('signIn guarda el token de sesión en la cookie del BFF', async () => {
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValue(
+          reply({ user }, { cookies: ['__Secure-neon-auth.session_token=tok.1; Max-Age=600'] }),
+        );
+      const { res, cookies } = fakeRes();
+      const auth = createNeonAuth(env, fakeReq(), res, fetchImpl);
+      expect(await auth.signIn({ email: 'a@b.c', password: 'p' })).toEqual({
+        data: null,
+        error: null,
+      });
+      expect(lastCall(fetchImpl)[0]).toBe('https://auth.test/neondb/auth/sign-in/email');
+      expect(cookies[0]).toContain(`${SESSION_COOKIE}=tok.1; Path=/; Max-Age=600`);
+    });
+
+    it('signIn sin verificar → EMAIL_NOT_VERIFIED y sin cookie', async () => {
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValue(reply({ code: 'EMAIL_NOT_VERIFIED' }, { status: 403 }));
+      const { res, cookies } = fakeRes();
+      const result = await createNeonAuth(env, fakeReq(), res, fetchImpl).signIn({
+        email: 'a@b.c',
+        password: 'p',
+      });
+      expect(result.error).toEqual({ code: 'EMAIL_NOT_VERIFIED', status: 403 });
+      expect(cookies).toEqual([]);
+    });
+
+    it.each([
+      [
+        'sendVerificationOtp',
+        '/email-otp/send-verification-otp',
+        { email: 'a@b.c', type: 'email-verification' },
+      ],
+      ['requestPasswordResetOtp', '/email-otp/request-password-reset', { email: 'a@b.c' }],
+    ] as const)('%s → POST %s', async (method, path, body) => {
+      const fetchImpl = vi.fn().mockResolvedValue(reply({ success: true }));
+      expect(await anon(fetchImpl)[method]('a@b.c')).toEqual({ data: null, error: null });
+      const [url, init] = lastCall(fetchImpl);
+      expect(url).toBe(`https://auth.test/neondb/auth${path}`);
+      expect(init.body).toBe(JSON.stringify(body));
+    });
+
+    it('verifyEmailOtp abre sesión con la cookie emitida', async () => {
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValue(
+          reply(
+            { status: true },
+            { cookies: ['__Secure-neon-auth.session_token=v.1; Max-Age=60'] },
+          ),
+        );
+      const { res, cookies } = fakeRes();
+      const auth = createNeonAuth(env, fakeReq(), res, fetchImpl);
+      expect(await auth.verifyEmailOtp('a@b.c', '123456')).toEqual({ data: null, error: null });
+      const [url, init] = lastCall(fetchImpl);
+      expect(url).toBe('https://auth.test/neondb/auth/email-otp/verify-email');
+      expect(init.body).toBe(JSON.stringify({ email: 'a@b.c', otp: '123456' }));
+      expect(cookies[0]).toContain(`${SESSION_COOKIE}=v.1`);
+    });
+
+    it('verifyEmailOtp con código malo → INVALID_OTP', async () => {
+      const fetchImpl = vi.fn().mockResolvedValue(reply({ code: 'INVALID_OTP' }, { status: 400 }));
+      expect((await anon(fetchImpl).verifyEmailOtp('a@b.c', '000000')).error).toEqual({
+        code: 'INVALID_OTP',
+        status: 400,
+      });
+    });
+
+    it('resetPasswordWithOtp envía email, código y contraseña sin abrir sesión', async () => {
+      const fetchImpl = vi.fn().mockResolvedValue(reply({ success: true }));
+      const { res, cookies } = fakeRes();
+      const auth = createNeonAuth(env, fakeReq(), res, fetchImpl);
+      expect(await auth.resetPasswordWithOtp('a@b.c', '123456', 'Aa1!aaaa')).toEqual({
+        data: null,
+        error: null,
+      });
+      const [url, init] = lastCall(fetchImpl);
+      expect(url).toBe('https://auth.test/neondb/auth/email-otp/reset-password');
+      expect(init.body).toBe(
+        JSON.stringify({ email: 'a@b.c', otp: '123456', password: 'Aa1!aaaa' }),
+      );
+      expect(cookies).toEqual([]);
+    });
+
+    it('fallo de red en una llamada de código → NETWORK_ERROR', async () => {
+      const fetchImpl = vi.fn().mockRejectedValue(new Error('down'));
+      expect((await anon(fetchImpl).sendVerificationOtp('a@b.c')).error?.code).toBe(
+        'NETWORK_ERROR',
+      );
+    });
+  });
 });

@@ -34,6 +34,16 @@ describe('LoginPageComponent', () => {
     );
   });
 
+  it('?reset=1 muestra el aviso de contraseña cambiada', () => {
+    expect(render({ reset: '1' }).querySelector('[role="status"]')?.textContent).toContain(
+      'Contraseña cambiada. Inicia sesión con la nueva.',
+    );
+  });
+
+  it('?reset con otro valor se ignora', () => {
+    expect(render({ reset: '0' }).querySelector('[role="status"]')).toBeNull();
+  });
+
   it('?confirmed con otro valor se ignora', () => {
     expect(render({ confirmed: '0' }).querySelector('[role="status"]')).toBeNull();
   });

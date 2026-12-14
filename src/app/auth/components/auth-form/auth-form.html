@@ -1,21 +1,11 @@
 @if (forgot()) {
   <app-forgot-password (back)="forgot.set(false)" />
-} @else if (sentTo(); as address) {
-  <div class="av-auth-wrap fade-in">
-    <div class="auth-card">
-      <div class="auth-header">
-        <div class="mark"></div>
-        <h2 class="neon-cyan">REVISA TU CORREO</h2>
-      </div>
-      <p class="mono sent-text" role="status">
-        Te hemos enviado un enlace de confirmación a <strong>{{ address }}</strong>. Ábrelo para
-        activar tu cuenta y entrar al Vault.
-      </p>
-      <button type="button" class="btn ghost sent-back" (click)="backToSignIn()">
-        VOLVER A INICIAR SESIÓN
-      </button>
-    </div>
-  </div>
+} @else if (verifying(); as pending) {
+  <app-verify-email
+    [email]="pending.email"
+    [resendOnOpen]="pending.resend"
+    (back)="backToSignIn()"
+  />
 } @else {
   <div class="av-auth-wrap fade-in">
     <div class="auth-card">

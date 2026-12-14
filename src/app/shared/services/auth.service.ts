@@ -44,17 +44,27 @@ export class AuthService {
     return this.http.post<void>('/api/auth/sign-in', input);
   }
 
-  /** Pide el correo de recuperación; responde igual exista o no la cuenta. */
+  /** Pide el código de recuperación por correo; responde igual exista o no la cuenta. */
   forgotPassword(email: string): Observable<void> {
     return this.http.post<void>('/api/auth/forgot-password', { email });
   }
 
+  /** Verifica el correo con el código (OTP) recibido; el BFF abre la sesión. */
+  verifyEmail(email: string, otp: string): Observable<void> {
+    return this.http.post<void>('/api/auth/verify-email', { email, otp });
+  }
+
+  /** Reenvía el código de verificación del correo. */
+  resendCode(email: string): Observable<void> {
+    return this.http.post<void>('/api/auth/resend-code', { email });
+  }
+
   /**
-   * Canjea el `code` del enlace de recuperación y fija la nueva contraseña en una sola llamada.
-   * El código es de un solo uso: también deja la sesión abierta.
+   * Fija la nueva contraseña con el código (OTP) de recuperación recibido por correo. No abre
+   * sesión: el jugador debe iniciarla después.
    */
-  recover(code: string, password: string): Observable<void> {
-    return this.http.post<void>('/api/auth/recovery', { code, password });
+  recover(email: string, otp: string, password: string): Observable<void> {
+    return this.http.post<void>('/api/auth/recovery', { email, otp, password });
   }
 
   /** Cierra la sesión y refresca `SessionService` (el nav vuelve a invitado). */

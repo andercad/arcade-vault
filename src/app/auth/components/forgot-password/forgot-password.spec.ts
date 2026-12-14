@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { AuthService } from '@shared/services/auth.service';
 import { Observable, of, throwError } from 'rxjs';
 import { EMAIL_ERROR } from '@/lib/auth-validation';
@@ -9,12 +10,14 @@ describe('ForgotPasswordComponent', () => {
   let fixture: ComponentFixture<ForgotPasswordComponent>;
   let el: HTMLElement;
   const forgotPassword = vi.fn();
+  let navigate: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     forgotPassword.mockReset().mockReturnValue(of(undefined));
     TestBed.configureTestingModule({
-      providers: [{ provide: AuthService, useValue: { forgotPassword } }],
+      providers: [provideRouter([]), { provide: AuthService, useValue: { forgotPassword } }],
     });
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(ForgotPasswordComponent);
     el = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
@@ -33,7 +36,7 @@ describe('ForgotPasswordComponent', () => {
   it('pinta el título, el campo con label y los botones', () => {
     expect(el.querySelector('h2')?.textContent).toBe('RECUPERAR CONTRASEÑA');
     expect(el.querySelector('label[for="forgot-email"]')).toBeTruthy();
-    expect(el.querySelector('button[type="submit"]')?.textContent).toContain('ENVIAR ENLACE');
+    expect(el.querySelector('button[type="submit"]')?.textContent).toContain('ENVIAR CÓDIGO');
   });
 
   it('correo mal formado → error con aria-invalid y aria-describedby, sin petición', async () => {
@@ -50,12 +53,12 @@ describe('ForgotPasswordComponent', () => {
     expect(forgotPassword).not.toHaveBeenCalled();
   });
 
-  it('correo válido → pide el enlace y muestra «REVISA TU CORREO» (role=status)', async () => {
+  it('correo válido → pide el código y navega a /auth/reset-password con el correo', async () => {
     await submit('  kai@vault.gg  ');
     expect(forgotPassword).toHaveBeenCalledWith('kai@vault.gg');
-    expect(el.querySelector('h2')?.textContent).toBe('REVISA TU CORREO');
-    expect(el.querySelector('[role="status"]')?.textContent).toContain('kai@vault.gg');
-    expect(el.querySelector('form')).toBeNull();
+    expect(navigate).toHaveBeenCalledWith(['/auth/reset-password'], {
+      queryParams: { email: 'kai@vault.gg' },
+    });
     expect(el.querySelector('[role="alert"]')).toBeNull();
   });
 
@@ -72,7 +75,7 @@ describe('ForgotPasswordComponent', () => {
     await submit('kai@vault.gg');
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('Demasiados correos');
     expect(el.querySelector('form')).toBeTruthy();
-    expect(el.querySelector('[role="status"]')).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('error sin cuerpo → mensaje genérico', async () => {

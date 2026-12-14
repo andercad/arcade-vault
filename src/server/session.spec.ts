@@ -19,7 +19,7 @@ interface FakeOptions {
   dbError?: boolean;
 }
 
-/** Proveedor falso: solo `getSession`. */
+/** Proveedor falso: solo `getSession` (y `signOut`). */
 function fakeAuth(options: FakeOptions, res?: express.Response): AuthProvider {
   return {
     getSession: () => {
@@ -31,7 +31,7 @@ function fakeAuth(options: FakeOptions, res?: express.Response): AuthProvider {
       return Promise.resolve({ data: user, error: null });
     },
     signOut: () => Promise.resolve({ data: null, error: null }),
-  };
+  } as unknown as AuthProvider;
 }
 
 /** Neon falso: `select` del perfil, `insert` perezoso (devuelve el username recibido) e identidad. */

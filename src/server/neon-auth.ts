@@ -37,6 +37,25 @@ export interface AuthUser {
 export interface AuthProvider {
   /** Usuario de la sesión de las cookies; `data: null` sin sesión o con sesión caducada. */
   getSession(): Promise<AuthResult<AuthUser | null>>;
+  /**
+   * Crea la cuenta (`name` = username elegido). Con verificación por código no abre sesión
+   * (`hasSession: false`) y Neon Auth envía el código.
+   */
+  signUp(input: {
+    email: string;
+    password: string;
+    name: string;
+  }): Promise<AuthResult<{ hasSession: boolean }>>;
+  /** Inicia sesión con email y contraseña y deja la cookie del BFF. */
+  signIn(input: { email: string; password: string }): Promise<AuthResult<null>>;
+  /** Reenvía el código de verificación de email. */
+  sendVerificationOtp(email: string): Promise<AuthResult<null>>;
+  /** Verifica el email con el código y abre sesión. */
+  verifyEmailOtp(email: string, otp: string): Promise<AuthResult<null>>;
+  /** Envía el código de recuperación (Neon Auth responde igual exista o no la cuenta). */
+  requestPasswordResetOtp(email: string): Promise<AuthResult<null>>;
+  /** Canjea el código y fija la contraseña nueva; no abre sesión. */
+  resetPasswordWithOtp(email: string, otp: string, password: string): Promise<AuthResult<null>>;
   /** Cierra la sesión en Neon Auth y borra siempre la cookie del BFF. */
   signOut(): Promise<AuthResult<null>>;
 }
@@ -130,6 +149,37 @@ class NeonAuthHttp implements AuthProvider {
     };
   }
 
+  async signUp(input: {
+    email: string;
+    password: string;
+    name: string;
+  }): Promise<AuthResult<{ hasSession: boolean }>> {
+    const { json, error } = await this.call('POST', '/sign-up/email', input);
+    if (error) return { data: null, error };
+    const token = (json as { token?: unknown } | null)?.token;
+    return { data: { hasSession: typeof token === 'string' && token !== '' }, error: null };
+  }
+
+  signIn(input: { email: string; password: string }): Promise<AuthResult<null>> {
+    return this.post('/sign-in/email', input);
+  }
+
+  sendVerificationOtp(email: string): Promise<AuthResult<null>> {
+    return this.post('/email-otp/send-verification-otp', { email, type: 'email-verification' });
+  }
+
+  verifyEmailOtp(email: string, otp: string): Promise<AuthResult<null>> {
+    return this.post('/email-otp/verify-email', { email, otp });
+  }
+
+  requestPasswordResetOtp(email: string): Promise<AuthResult<null>> {
+    return this.post('/email-otp/request-password-reset', { email });
+  }
+
+  resetPasswordWithOtp(email: string, otp: string, password: string): Promise<AuthResult<null>> {
+    return this.post('/email-otp/reset-password', { email, otp, password });
+  }
+
   async signOut(): Promise<AuthResult<null>> {
     if (!this.token()) return { data: null, error: null };
     const { error } = await this.call('POST', '/sign-out', {});
@@ -138,6 +188,12 @@ class NeonAuthHttp implements AuthProvider {
   }
 
   // ========== Private methods ==========
+
+  /** POST que solo interesa por su éxito o error. */
+  private async post(path: string, body: unknown): Promise<AuthResult<null>> {
+    const { error } = await this.call('POST', path, body);
+    return error ? { data: null, error } : { data: null, error: null };
+  }
 
   /** Token de la cookie del BFF, solo si tiene la forma que emite Better Auth. */
   private token(): string | null {

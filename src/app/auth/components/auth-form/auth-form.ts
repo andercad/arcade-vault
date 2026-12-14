@@ -6,6 +6,7 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { AuthService } from '@shared/services/auth.service';
 import { NavigationService } from '@shared/services/navigation.service';
@@ -13,6 +14,7 @@ import { apiErrorMessage } from '@shared/utils/api-error';
 import { firstValueFrom } from 'rxjs';
 import { validatePassword, validateSignIn, validateSignUp } from '@/lib/auth-validation';
 import { ForgotPasswordComponent } from '../forgot-password/forgot-password';
+import { VerifyEmailComponent } from '../verify-email/verify-email';
 
 type Tab = 'in' | 'up';
 type Field = 'user' | 'email' | 'pass';
@@ -22,16 +24,23 @@ const OK_EMAIL = 'a@b.co';
 const OK_USERNAME = 'abc';
 const OK_PASSWORD = 'Aa1!aaaa';
 
+/** Correo sin verificar indicado por el BFF (403 con `needsVerification`), o `null`. */
+function unverifiedEmail(error: unknown): string | null {
+  if (!(error instanceof HttpErrorResponse)) return null;
+  const body = error.error as { needsVerification?: unknown; email?: unknown } | null;
+  return body?.needsVerification === true && typeof body.email === 'string' ? body.email : null;
+}
+
 /**
  * Formulario de acceso: pestañas iniciar sesión (usuario o correo) / crear cuenta, validación
  * con `lib/auth-validation.ts` antes de enviar a `AuthService`, botones Google/GitHub,
  * «¿Olvidaste tu contraseña?» y «Jugar como invitado». Tras entrar hace una navegación completa
- * a `/` para releer la sesión; un registro que exige confirmar el correo muestra «Revisa tu
- * correo». Google/GitHub navegan a `/auth/oauth/:provider` (ruta Express).
+ * a `/` para releer la sesión; un registro que exige confirmar el correo (o un acceso con
+ * correo sin verificar) muestra «Confirma tu correo» con el código de 6 dígitos. Google/GitHub navegan a `/auth/oauth/:provider` (ruta Express).
  */
 @Component({
   selector: 'app-auth-form',
-  imports: [ForgotPasswordComponent],
+  imports: [ForgotPasswordComponent, VerifyEmailComponent],
   templateUrl: './auth-form.html',
   styleUrl: './auth-form.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -58,8 +67,8 @@ export class AuthFormComponent {
   protected readonly invalid = signal<readonly Field[]>([]);
   /** Envío en curso: bloquea reenvíos y deshabilita el botón. */
   protected readonly pending = signal(false);
-  /** Correo al que se envió el enlace de confirmación; muestra «Revisa tu correo». */
-  protected readonly sentTo = signal<string | null>(null);
+  /** Correo por confirmar (muestra «Confirma tu correo»); `resend` reenvía el código al abrir. */
+  protected readonly verifying = signal<{ email: string; resend: boolean } | null>(null);
 
   // ========== Event handlers ==========
   protected switchTab(next: Tab): void {
@@ -100,22 +109,28 @@ export class AuthFormComponent {
           this.auth.signUp({ username: user, email, password: pass }),
         );
         if (result.needsConfirmation) {
-          this.sentTo.set(result.email);
+          this.verifying.set({ email: result.email, resend: false });
           this.pass.set('');
         } else {
           this.navigation.assign('/');
         }
       }
     } catch (error) {
-      this.error.set(apiErrorMessage(error));
+      const unverified = unverifiedEmail(error);
+      if (unverified) {
+        this.verifying.set({ email: unverified, resend: true });
+        this.pass.set('');
+      } else {
+        this.error.set(apiErrorMessage(error));
+      }
     } finally {
       this.pending.set(false);
     }
   }
 
-  /** Vuelve al acceso desde «Revisa tu correo». */
+  /** Vuelve al acceso desde «Confirma tu correo». */
   protected backToSignIn(): void {
-    this.sentTo.set(null);
+    this.verifying.set(null);
     this.tab.set('in');
   }
 

@@ -15,10 +15,12 @@ describe('AuthFormComponent', () => {
   let http: HttpTestingController;
   const signIn = vi.fn();
   const signUp = vi.fn();
+  const resendCode = vi.fn();
   const assign = vi.fn();
 
   function setup(inputs: Record<string, unknown> = {}): void {
     signIn.mockReset().mockReturnValue(of(undefined));
+    resendCode.mockReset().mockReturnValue(of(undefined));
     signUp.mockReset().mockReturnValue(of({ needsConfirmation: true, email: 'kai@vault.gg' }));
     assign.mockReset();
     TestBed.configureTestingModule({
@@ -26,7 +28,7 @@ describe('AuthFormComponent', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: AuthService, useValue: { signIn, signUp } },
+        { provide: AuthService, useValue: { signIn, signUp, resendCode } },
         { provide: NavigationService, useValue: { assign } },
       ],
     });
@@ -144,6 +146,38 @@ describe('AuthFormComponent', () => {
       expect(alert()).toContain('No se pudo completar');
     });
 
+    it('403 con needsVerification abre «Confirma tu correo» y reenvía el código', async () => {
+      signIn.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 403,
+              error: {
+                error: 'Confirma tu email antes de entrar.',
+                needsVerification: true,
+                email: 'kai@vault.gg',
+              },
+            }),
+        ),
+      );
+      type('auth-user', 'px_kai');
+      type('auth-pass', 'x');
+      await submitAndWait();
+      expect(el.querySelector('app-verify-email h2')?.textContent).toBe('CONFIRMA TU CORREO');
+      expect(el.querySelector('app-verify-email strong')?.textContent).toBe('kai@vault.gg');
+      expect(resendCode).toHaveBeenCalledWith('kai@vault.gg');
+      expect(assign).not.toHaveBeenCalled();
+    });
+
+    it('403 sin needsVerification se muestra como error normal', async () => {
+      signIn.mockReturnValue(failure(403, 'Prohibido.'));
+      type('auth-user', 'px_kai');
+      type('auth-pass', 'x');
+      await submitAndWait();
+      expect(alert()).toBe('Prohibido.');
+      expect(el.querySelector('app-verify-email')).toBeNull();
+    });
+
     it('mientras envía, el botón queda deshabilitado y no se reenvía', () => {
       signIn.mockReturnValue(new Observable(() => undefined));
       type('auth-user', 'px_kai');
@@ -240,8 +274,9 @@ describe('AuthFormComponent', () => {
         email: 'kai@vault.gg',
         password: 'Aa1!aaaa',
       });
-      expect(el.querySelector('h2')?.textContent).toBe('REVISA TU CORREO');
-      expect(el.querySelector('[role="status"] strong')?.textContent).toBe('kai@vault.gg');
+      expect(el.querySelector('app-verify-email h2')?.textContent).toBe('CONFIRMA TU CORREO');
+      expect(el.querySelector('app-verify-email strong')?.textContent).toBe('kai@vault.gg');
+      expect(resendCode).not.toHaveBeenCalled();
       expect(assign).not.toHaveBeenCalled();
     });
 

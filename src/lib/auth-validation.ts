@@ -8,6 +8,11 @@ const PASSWORD_SYMBOL_RE = /[!@#$%^&*()_+\-=[\]{};'\\:"|<>?,./`~]/;
 
 export const isValidEmail = (email: string) => EMAIL_RE.test(email);
 
+/** SPEC 23: longitud del código (OTP) de verificación de email y de recuperación. */
+export const OTP_LENGTH = 6;
+export const OTP_ERROR = `Introduce el código de ${OTP_LENGTH} dígitos.`;
+export const isValidOtp = (otp: string) => new RegExp(`^\\d{${OTP_LENGTH}}$`).test(otp);
+
 export const USERNAME_ERROR = 'Usuario: 3 a 10 caracteres (letras, números o _).';
 export const EMAIL_ERROR = 'Introduce un correo electrónico válido.';
 export const PASSWORD_ERROR = `La contraseña debe tener al menos ${MIN_PASSWORD} caracteres, con minúscula, mayúscula, número y símbolo.`;
