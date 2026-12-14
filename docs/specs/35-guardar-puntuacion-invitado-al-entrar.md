@@ -1,6 +1,6 @@
 # SPEC 35 — Guardar la puntuación del invitado al iniciar sesión
 
-> **Estado:** 🟢 Aprobado
+> **Estado:** ✅ Implementado
 >
 > **Depende de:** SPEC 18 (solo con sesión se guarda puntuación), SPEC 23 (Neon Auth), SPEC 26 (auth, guardado y contacto en Angular)
 >
@@ -150,21 +150,21 @@ Reglas del canje (`PendingScoreService`):
 
 ## Criterios de aceptación
 
-- [ ] Al terminar una partida como invitado queda `av_pending_score` en `sessionStorage` con id, título, puntuación y fecha.
-- [ ] Una segunda partida como invitado sustituye la pendiente anterior.
-- [ ] Tras iniciar sesión con usuario/email, la puntuación pendiente se guarda a nombre del usuario y se navega a `/salon-de-la-fama?juego=<id>`.
-- [ ] Igual tras registrarse y verificar el código.
-- [ ] Igual tras Google/GitHub.
-- [ ] La puntuación se envía una sola vez: recargar o navegar después no crea filas duplicadas.
-- [ ] Si el guardado falla por red/5xx/401, el Salón de la fama muestra el error con "REINTENTAR" y la pendiente se conserva.
-- [ ] Si falla por 400/404, la pendiente se descarta y se muestra el error sin reintento.
-- [ ] `/login` muestra el aviso de pendiente solo cuando la hay.
-- [ ] Un usuario con sesión que termina una partida guarda como hoy y no crea pendiente.
-- [ ] Sin cambios en `src/server/` ni en `docs/neon/migrations/`.
-- [ ] **A11y:** avisos con `role="status"` (éxito, pendiente) y `role="alert"` (error).
-- [ ] **A11y:** "REINTENTAR" y "CERRAR" son `<button>` alcanzables con teclado, foco visible y objetivo ≥24×24 px.
-- [ ] **A11y:** texto de los avisos con contraste ≥4.5:1 (no usar `--ink-faint`).
-- [ ] `ng build && ng test --watch=false && ng lint` en verde.
+- [x] Al terminar una partida como invitado queda `av_pending_score` en `sessionStorage` con id, título, puntuación y fecha.
+- [x] Una segunda partida como invitado sustituye la pendiente anterior.
+- [x] Tras iniciar sesión con usuario/email, la puntuación pendiente se guarda a nombre del usuario y se navega a `/salon-de-la-fama?juego=<id>`.
+- [x] Igual tras registrarse y verificar el código.
+- [x] Igual tras Google/GitHub.
+- [x] La puntuación se envía una sola vez: recargar o navegar después no crea filas duplicadas.
+- [x] Si el guardado falla por red/5xx/401, el Salón de la fama muestra el error con "REINTENTAR" y la pendiente se conserva.
+- [x] Si falla por 400/404, la pendiente se descarta y se muestra el error sin reintento.
+- [x] `/login` muestra el aviso de pendiente solo cuando la hay.
+- [x] Un usuario con sesión que termina una partida guarda como hoy y no crea pendiente.
+- [x] Sin cambios en `src/server/` ni en `docs/neon/migrations/`.
+- [x] **A11y:** avisos con `role="status"` (éxito, pendiente) y `role="alert"` (error).
+- [x] **A11y:** "REINTENTAR" y "CERRAR" son `<button>` alcanzables con teclado, foco visible y objetivo ≥24×24 px.
+- [x] **A11y:** texto de los avisos con contraste ≥4.5:1 (no usar `--ink-faint`).
+- [x] `ng build && ng test --watch=false && ng lint` en verde.
 
 ## Decisiones
 
