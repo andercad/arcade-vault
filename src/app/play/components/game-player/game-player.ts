@@ -14,6 +14,7 @@ import { RouterLink } from '@angular/router';
 import type { GameOption, GameSnapshot } from '@/lib/game-engine';
 import { getGameDefinition } from '@/lib/game-registry';
 import type { Game } from '@/lib/games';
+import { PendingScoreStore } from '@shared/services/pending-score.store';
 import { ScoresService } from '@shared/services/scores.service';
 import { SessionService } from '@shared/services/session.service';
 import { GameCanvasComponent, type GameControl } from '../game-canvas/game-canvas';
@@ -28,7 +29,7 @@ const INITIAL_SNAPSHOT: GameSnapshot = { score: 0, status: 'playing', hud: [] };
  * Reproductor de un juego: HUD del adaptador, opciones `live` en la barra y `restart` en el
  * overlay de pausa, pausa (botón; `P`/`Esc` los gestiona el motor), fin, menú de fin y
  * mando táctil. Con sesión guarda la puntuación una vez por partida (SPEC 18/26: el servidor pone
- * el nombre); el invitado juega pero no guarda.
+ * el nombre); el invitado juega y su puntuación queda pendiente hasta que inicie sesión (SPEC 35).
  * @example
  * ```html
  * <app-game-player [game]="game" />
@@ -49,6 +50,7 @@ export class GamePlayerComponent {
   // ========== State ==========
   private readonly session = inject(SessionService);
   private readonly scores = inject(ScoresService);
+  private readonly pendingScore = inject(PendingScoreStore);
   private readonly destroyRef = inject(DestroyRef);
   private readonly canvas = viewChild.required<GameControl>('canvas');
   /**
@@ -113,12 +115,16 @@ export class GamePlayerComponent {
     this.canvas().end();
   }
 
-  /** Fin de partida: abre el menú y, con sesión, guarda la puntuación (una vez). */
+  /**
+   * Fin de partida: abre el menú. Con sesión guarda la puntuación (una vez); el invitado la deja
+   * pendiente en `sessionStorage` para guardarla al iniciar sesión.
+   */
   protected onGameOver(score: number): void {
     this.over.set(true);
     this.finalScore.set(score);
     this.saveState.set('idle');
     if (this.user()) this.save();
+    else this.pendingScore.save({ gameId: this.game().id, gameTitle: this.game().title, score });
   }
 
   /** Guarda (o reintenta guardar) la puntuación de la partida terminada. */
