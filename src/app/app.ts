@@ -1,10 +1,11 @@
 import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { NavComponent } from '@shared/components/nav/nav';
+import { OfflineBanner } from '@shared/components/offline-banner/offline-banner';
 
-/** Shell de la app: fondo, nav, contenido de ruta y footer. */
+/** Shell de la app: fondo, nav, banda offline, contenido de ruta y footer. */
 @Component({
-  imports: [RouterOutlet, NavComponent],
+  imports: [RouterOutlet, NavComponent, OfflineBanner],
   selector: 'app-root',
   templateUrl: './app.html',
   styleUrl: './app.css',
