@@ -1,17 +1,11 @@
 import { Router, type Request, type Response } from 'express';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { GameRow, ScoreDbRow, StatsRow } from '@/lib/db-types';
 import { toGame, type AccentColor } from '@/lib/games';
 import { formatScoreDate, timeAgo } from '@/lib/score-format';
 import type { ScoreRow } from '@/lib/scores';
-import type { Database } from '@/lib/supabase/database.types';
+import type { Db, DbFactory } from './db';
 
-/** Cliente Supabase de solo lectura (clave publicable, sin sesión). */
-export type ApiClient = SupabaseClient<Database>;
-
-/** Devuelve el cliente, o `null` si falta la configuración. Inyectable para los tests. */
-export type ApiClientFactory = () => ApiClient | null;
-
-type Handler = (supabase: ApiClient, req: Request, res: Response) => Promise<void>;
+type Handler = (db: Db, req: Request, res: Response) => Promise<void>;
 
 const GAME_ID = /^[a-z0-9-]{1,40}$/;
 const DEFAULT_LIMIT = 10;
@@ -32,21 +26,26 @@ function parseLimit(raw: unknown): number | null {
   return n >= 1 && n <= MAX_LIMIT ? n : null;
 }
 
+/** `created_at` del driver (`Date`) o ISO → ISO, que es lo que esperan `score-format`. */
+function toIso(value: Date | string): string {
+  return new Date(value).toISOString();
+}
+
 /**
- * Rutas `/api/*` del BFF: solo lectura con la clave publicable y sin sesión (las policies
- * RLS siguen protegiendo los datos). Errores: 400 entrada inválida, 404 no existe, 500 lectura.
+ * Rutas `/api/*` del BFF: solo lectura sobre Neon con el rol `arcade_app`, sin sesión.
+ * Errores: 400 entrada inválida, 404 no existe, 500 lectura (o falta `DATABASE_URL`).
  */
-export function createApiRouter(createClient: ApiClientFactory): Router {
+export function createApiRouter(getDb: DbFactory): Router {
   const router = Router();
 
   /** Envuelve un handler: sin cliente o con excepción → 500 `read_failed`. */
   const read =
     (handler: Handler) =>
     async (req: Request, res: Response): Promise<void> => {
-      const supabase = createClient();
-      if (!supabase) return fail(res, 500, 'read_failed');
+      const db = getDb();
+      if (!db) return fail(res, 500, 'read_failed');
       try {
-        await handler(supabase, req, res);
+        await handler(db, req, res);
       } catch {
         if (!res.headersSent) fail(res, 500, 'read_failed');
       }
@@ -55,42 +54,39 @@ export function createApiRouter(createClient: ApiClientFactory): Router {
   // GET /api/games → Game[] por sort_order.
   router.get(
     '/games',
-    read(async (supabase, _req, res) => {
+    read(async (db, _req, res) => {
       const [games, stats] = await Promise.all([
-        supabase.from('games').select('*').order('sort_order'),
-        supabase.from('game_stats').select('*'),
+        db`select * from games order by sort_order` as unknown as Promise<GameRow[]>,
+        db`select game_id, best, plays from game_stats` as unknown as Promise<StatsRow[]>,
       ]);
-      if (games.error || stats.error) return fail(res, 500, 'read_failed');
-      const byId = new Map(stats.data.map((s) => [s.game_id, s]));
-      res.json(games.data.map((g) => toGame(g, byId.get(g.id))));
+      const byId = new Map(stats.map((s) => [s.game_id, s]));
+      res.json(games.map((g) => toGame(g, byId.get(g.id))));
     }),
   );
 
   // GET /api/games/:id/scores?limit=N → ScoreRow[] (score desc, created_at asc, rank consecutivo).
   router.get(
     '/games/:id/scores',
-    read(async (supabase, req, res) => {
+    read(async (db, req, res) => {
       const id = req.params['id'] as string;
       if (!GAME_ID.test(id)) return fail(res, 404, 'not_found');
       const limit = parseLimit(req.query['limit']);
       if (limit === null) return fail(res, 400, 'invalid_limit');
       const [game, scores] = await Promise.all([
-        supabase.from('games').select('id').eq('id', id).maybeSingle(),
-        supabase
-          .from('scores')
-          .select('player_name, score, created_at')
-          .eq('game_id', id)
-          .order('score', { ascending: false })
-          .order('created_at', { ascending: true })
-          .limit(limit),
+        db`select id from games where id = ${id}` as unknown as Promise<Pick<GameRow, 'id'>[]>,
+        db`select player_name, score, created_at from scores
+           where game_id = ${id}
+           order by score desc, created_at asc
+           limit ${limit}` as unknown as Promise<
+          Pick<ScoreDbRow, 'player_name' | 'score' | 'created_at'>[]
+        >,
       ]);
-      if (game.error || scores.error) return fail(res, 500, 'read_failed');
-      if (!game.data) return fail(res, 404, 'not_found');
-      const rows: ScoreRow[] = scores.data.map((r, i) => ({
+      if (game.length === 0) return fail(res, 404, 'not_found');
+      const rows: ScoreRow[] = scores.map((r, i) => ({
         rank: i + 1,
         name: r.player_name,
         score: r.score,
-        date: formatScoreDate(r.created_at),
+        date: formatScoreDate(toIso(r.created_at)),
       }));
       res.json(rows);
     }),
@@ -99,44 +95,41 @@ export function createApiRouter(createClient: ApiClientFactory): Router {
   // GET /api/games/:id → Game (con best/plays de game_stats).
   router.get(
     '/games/:id',
-    read(async (supabase, req, res) => {
+    read(async (db, req, res) => {
       const id = req.params['id'] as string;
       if (!GAME_ID.test(id)) return fail(res, 404, 'not_found');
       const [game, stats] = await Promise.all([
-        supabase.from('games').select('*').eq('id', id).maybeSingle(),
-        supabase.from('game_stats').select('*').eq('game_id', id).maybeSingle(),
+        db`select * from games where id = ${id}` as unknown as Promise<GameRow[]>,
+        db`select game_id, best, plays from game_stats where game_id = ${id}` as unknown as Promise<
+          StatsRow[]
+        >,
       ]);
-      if (game.error || stats.error) return fail(res, 500, 'read_failed');
-      if (!game.data) return fail(res, 404, 'not_found');
-      res.json(toGame(game.data, stats.data ?? undefined));
+      if (game.length === 0) return fail(res, 404, 'not_found');
+      res.json(toGame(game[0], stats[0]));
     }),
   );
 
   // GET /api/scores/recent → últimas 8 puntuaciones con `ago` calculado en servidor.
   router.get(
     '/scores/recent',
-    read(async (supabase, _req, res) => {
-      const [scores, games] = await Promise.all([
-        supabase
-          .from('scores')
-          .select('game_id, player_name, score, created_at')
-          .order('created_at', { ascending: false })
-          .limit(RECENT_LIMIT),
-        supabase.from('games').select('id, title, color'),
-      ]);
-      if (scores.error || games.error) return fail(res, 500, 'read_failed');
-      const byId = new Map(games.data.map((g) => [g.id, g]));
+    read(async (db, _req, res) => {
+      const rows = (await db`
+        select s.player_name, s.score, s.created_at, s.game_id, g.title, g.color
+        from scores s left join games g on g.id = s.game_id
+        order by s.created_at desc
+        limit ${RECENT_LIMIT}`) as unknown as (Pick<
+        ScoreDbRow,
+        'player_name' | 'score' | 'created_at' | 'game_id'
+      > &
+        Partial<Pick<GameRow, 'title' | 'color'>>)[];
       res.json(
-        scores.data.map((r) => {
-          const g = byId.get(r.game_id);
-          return {
-            player: r.player_name,
-            gameTitle: g?.title ?? r.game_id.toUpperCase(),
-            color: (g?.color ?? 'cyan') as AccentColor,
-            score: r.score,
-            ago: timeAgo(r.created_at),
-          };
-        }),
+        rows.map((r) => ({
+          player: r.player_name,
+          gameTitle: r.title ?? r.game_id.toUpperCase(),
+          color: (r.color ?? 'cyan') as AccentColor,
+          score: r.score,
+          ago: timeAgo(toIso(r.created_at)),
+        })),
       );
     }),
   );
@@ -144,17 +137,14 @@ export function createApiRouter(createClient: ApiClientFactory): Router {
   // GET /api/scores/top-today → top 5 de las últimas 24 h.
   router.get(
     '/scores/top-today',
-    read(async (supabase, _req, res) => {
+    read(async (db, _req, res) => {
       const since = new Date(Date.now() - DAY_MS).toISOString();
-      const { data, error } = await supabase
-        .from('scores')
-        .select('player_name, score')
-        .gte('created_at', since)
-        .order('score', { ascending: false })
-        .order('created_at', { ascending: true })
-        .limit(TOP_TODAY_LIMIT);
-      if (error) return fail(res, 500, 'read_failed');
-      res.json(data.map((r) => ({ player: r.player_name, score: r.score })));
+      const rows = (await db`
+        select player_name, score from scores
+        where created_at >= ${since}
+        order by score desc, created_at asc
+        limit ${TOP_TODAY_LIMIT}`) as unknown as Pick<ScoreDbRow, 'player_name' | 'score'>[];
+      res.json(rows.map((r) => ({ player: r.player_name, score: r.score })));
     }),
   );
 

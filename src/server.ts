@@ -4,15 +4,14 @@ import {
   isMainModule,
   writeResponseToNodeResponse,
 } from '@angular/ssr/node';
-import { createClient } from '@supabase/supabase-js';
 import express, { type Request, type Response } from 'express';
 import { join } from 'node:path';
-import type { Database } from '@/lib/supabase/database.types';
-import { createApiRouter, type ApiClient } from './server/api';
+import { createApiRouter } from './server/api';
 import { createAuthRouter } from './server/auth-api';
 import { createAuthNavigationRouter } from './server/auth-navigation';
 import { contactEnvFromProcess, createContactRouter, sendWithResend } from './server/contact-api';
 import { createCsrfMiddleware } from './server/csrf';
+import { createDbFactory } from './server/db';
 import { apiErrorHandler } from './server/json-errors';
 import { createProfileRouter } from './server/profile-api';
 import { createScoresRouter } from './server/scores-api';
@@ -25,7 +24,7 @@ import {
   type SupabaseEnv,
 } from './server/supabase';
 
-// Variables de angular/.env (SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY). Opcional: en
+// Variables de .env (SUPABASE_*, DATABASE_URL, …). Opcional: en
 // producción llegan del entorno del proceso.
 try {
   process.loadEnvFile();
@@ -84,15 +83,8 @@ function sessionClient(req: Request, res: Response): DbClient | null {
   return env ? createSessionClient(env, req, res) : null;
 }
 
-/** Cliente Supabase de solo lectura; `null` si faltan las variables de entorno. */
-function createReadClient(): ApiClient | null {
-  const url = process.env['SUPABASE_URL'];
-  const key = process.env['SUPABASE_PUBLISHABLE_KEY'];
-  if (!url || !key) return null;
-  return createClient<Database>(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
+/** Cliente de Neon (`DATABASE_URL`, rol `arcade_app`); `null` si falta la variable. */
+const getDb = createDbFactory();
 
 // Las mutaciones de /api/* exigen Origin == SITE_URL y JSON (CSRF).
 app.use('/api', createCsrfMiddleware(siteUrl));
@@ -130,8 +122,8 @@ app.use(
   createContactRouter({ env: () => contactEnvFromProcess(), send: sendWithResend }),
 );
 
-// BFF de solo lectura (src/server/api.ts); responde 404 JSON a cualquier otra /api/*.
-app.use('/api', createApiRouter(createReadClient));
+// BFF de solo lectura sobre Neon (src/server/api.ts); responde 404 JSON a cualquier otra /api/*.
+app.use('/api', createApiRouter(getDb));
 
 // Errores de /api/* (p. ej. JSON mal formado) siempre en JSON, sin traza.
 app.use('/api', apiErrorHandler);
