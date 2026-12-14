@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "npm ci",
+  "ignoreCommand": "[ \"$VERCEL_GIT_COMMIT_REF\" = \"master\" ] && exit 1 || exit 0",
   "buildCommand": "npm run build",
   "outputDirectory": "dist/arcade-vault/browser",
   "rewrites": [{ "source": "/(.*)", "destination": "/api" }],
