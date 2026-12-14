@@ -5,11 +5,16 @@ import ResetPasswordPageComponent from './reset-password-page';
 
 describe('ResetPasswordPageComponent', () => {
   const recover = vi.fn();
+  const forgotPassword = vi.fn();
 
   function render(inputs: Record<string, string> = {}): HTMLElement {
     recover.mockReset();
+    forgotPassword.mockReset();
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: AuthService, useValue: { recover } }],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { recover, forgotPassword } },
+      ],
     });
     const fixture = TestBed.createComponent(ResetPasswordPageComponent);
     for (const [k, v] of Object.entries(inputs)) fixture.componentRef.setInput(k, v);
@@ -17,18 +22,16 @@ describe('ResetPasswordPageComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('sin ?code muestra el error y el enlace a /login', () => {
+  it('sin ?email muestra el formulario vacío, sin errores ni llamadas', () => {
     const el = render();
-    expect(el.querySelector('app-reset-password-form [role="alert"]')?.textContent).toContain(
-      'El enlace no es válido',
-    );
-    expect(el.querySelector('form')).toBeNull();
-  });
-
-  it('con ?code muestra el formulario sin consumir el código', () => {
-    const el = render({ code: 'abc' });
     expect(el.querySelector('form')).toBeTruthy();
+    expect((el.querySelector('#reset-email') as HTMLInputElement).value).toBe('');
     expect(el.querySelector('[role="alert"]')).toBeNull();
     expect(recover).not.toHaveBeenCalled();
+  });
+
+  it('con ?email rellena el correo', () => {
+    const el = render({ email: 'kai@vault.gg' });
+    expect((el.querySelector('#reset-email') as HTMLInputElement).value).toBe('kai@vault.gg');
   });
 });

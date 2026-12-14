@@ -1,0 +1,41 @@
+<div class="av-auth-wrap fade-in">
+  <div class="auth-card">
+    <div class="auth-header">
+      <div class="mark"></div>
+      <h2 class="neon-cyan">CONFIRMA TU CORREO</h2>
+    </div>
+    <p class="mono sent-text">
+      Te hemos enviado un código de 6 dígitos a <strong>{{ email() }}</strong>. Introdúcelo para
+      activar tu cuenta y entrar al Vault.
+    </p>
+
+    <form novalidate (submit)="submit($event)">
+      @if (error(); as message) {
+        <div id="verify-error" class="terminal-error" role="alert">{{ message }}</div>
+      }
+      <div role="status">
+        @if (notice(); as message) {
+          <div class="terminal-notice">{{ message }}</div>
+        }
+      </div>
+      <app-auth-code-field
+        inputId="verify-code"
+        [(value)]="code"
+        [autofocus]="true"
+        [invalid]="invalid()"
+        [describedBy]="error() ? 'verify-error' : null"
+        [disabled]="pending()"
+        [resendable]="true"
+        [resending]="resending()"
+        (resend)="resend()"
+      />
+      <button class="btn lg submit-btn" type="submit" [disabled]="pending()">
+        {{ pending() ? 'CONFIRMANDO…' : 'CONFIRMAR' }}
+      </button>
+    </form>
+
+    <button type="button" class="btn ghost sent-back" (click)="back.emit()">
+      VOLVER A INICIAR SESIÓN
+    </button>
+  </div>
+</div>

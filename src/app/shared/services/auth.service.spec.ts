@@ -73,17 +73,48 @@ describe('AuthService', () => {
     expect(status).toBe(429);
   });
 
-  it('recover hace POST /api/auth/recovery con código y contraseña', () => {
-    service.recover('abc', 'Aa1!aaaa').subscribe();
+  it('verifyEmail hace POST /api/auth/verify-email con correo y código', () => {
+    service.verifyEmail('kai@vault.gg', '123456').subscribe();
+    const req = http.expectOne('/api/auth/verify-email');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ email: 'kai@vault.gg', otp: '123456' });
+    req.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('verifyEmail propaga el error del servidor', () => {
+    let status = 0;
+    service.verifyEmail('kai@vault.gg', '000000').subscribe({
+      error: (e: { status: number }) => (status = e.status),
+    });
+    http
+      .expectOne('/api/auth/verify-email')
+      .flush({ error: 'x' }, { status: 400, statusText: 'Bad Request' });
+    expect(status).toBe(400);
+  });
+
+  it('resendCode hace POST /api/auth/resend-code con el correo', () => {
+    service.resendCode('kai@vault.gg').subscribe();
+    const req = http.expectOne('/api/auth/resend-code');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ email: 'kai@vault.gg' });
+    req.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('recover hace POST /api/auth/recovery con correo, código y contraseña', () => {
+    service.recover('kai@vault.gg', '123456', 'Aa1!aaaa').subscribe();
     const req = http.expectOne('/api/auth/recovery');
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ code: 'abc', password: 'Aa1!aaaa' });
+    expect(req.request.body).toEqual({
+      email: 'kai@vault.gg',
+      otp: '123456',
+      password: 'Aa1!aaaa',
+    });
     req.flush(null, { status: 204, statusText: 'No Content' });
   });
 
   it('recover propaga el error del servidor', () => {
     let status = 0;
-    service.recover('abc', 'x').subscribe({
+    service.recover('kai@vault.gg', '123456', 'x').subscribe({
       error: (e: { status: number }) => (status = e.status),
     });
     http

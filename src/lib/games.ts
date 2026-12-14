@@ -1,6 +1,5 @@
 // Tipos y utilidades de catálogo seguras para el cliente.
-// Las lecturas de Supabase (getGames, getGame) viven en lib/games.server.ts.
-import type { Database } from '@/lib/supabase/database.types';
+import type { GameRow, StatsRow } from '@/lib/db-types';
 
 export const CATEGORIES = [
   'ARCADE',
@@ -62,10 +61,7 @@ export function formatPlays(n: number): string {
   return `${k.replace(/,0$/, '')}K`;
 }
 
-type GameRow = Database['public']['Tables']['games']['Row'];
-type StatsRow = Database['public']['Views']['game_stats']['Row'];
-
-// Fila de BD (+ estadísticas) → Game. Pura: la usan games.server.ts (Next) y el BFF de Angular.
+// Fila de BD (+ estadísticas) → Game. Pura: la usa el BFF.
 export function toGame(row: GameRow, stats?: StatsRow): Game {
   return {
     id: row.id,

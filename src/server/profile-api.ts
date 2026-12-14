@@ -8,26 +8,25 @@ import {
 import {
   CURRENT_PASSWORD_ERROR,
   GENERIC_ERROR,
+  RATE_LIMIT_ERROR,
   SAME_PASSWORD_ERROR,
-  updatePasswordError,
-  verifyPasswordError,
+  changePasswordError,
 } from '@/lib/auth-errors';
-import type { DbClient } from './supabase';
+import type { DbFactory } from './db';
+import type { AuthProvider, AuthProviderFactory, AuthUser } from './neon-auth';
+import { hasPasswordFor } from './session';
 
-/** Dependencias del router de perfil; los clientes se inyectan para poder probarlo. */
+/** Dependencias del router de perfil; se inyectan para poder probarlo. */
 export interface ProfileDeps {
-  /** Cliente con la sesión de las cookies de la petición (clave publicable, RLS aplica). */
-  sessionClient: (req: Request, res: Response) => DbClient | null;
-  /** Clave secreta + IP del jugador: solo `auth.*` al verificar y cambiar la contraseña. */
-  authClient: (req: Request, res: Response) => DbClient;
-  /** Clave secreta sin sesión: solo `auth.admin.deleteUser`. */
-  adminClient: () => DbClient;
+  /** Neon Auth de la petición (sesión, cambio de contraseña y borrado del usuario). */
+  authProvider: AuthProviderFactory;
+  /** Cliente de Neon (`profiles` y `scores`). */
+  getDb: DbFactory;
 }
 
 const NO_SESSION = 'Inicia sesión para continuar.';
 const USERNAME_TAKEN = 'Ese usuario ya existe.';
 const USERNAME_FAILED = 'No se pudo cambiar el usuario. Inténtalo de nuevo.';
-const RATE_LIMIT_STATUS = 'over_request_rate_limit';
 
 function fail(res: Response, status: number, error: string): void {
   res.status(status).json({ error });
@@ -40,27 +39,36 @@ function rawField(body: unknown, name: string): string {
 }
 
 /**
- * Rutas `/api/profile/*`. El usuario sale SIEMPRE de `getUser()` (cookies), nunca del cuerpo.
+ * Rutas `/api/profile/*`. El usuario sale SIEMPRE de la sesión de Neon Auth (cookie del BFF),
+ * nunca del cuerpo.
  * - `PATCH /username { username }` → 200 `{ name }` | 400 | 401 | 409
- * - `POST /password { current, password, repeat }` → 204 | 400 | 401 | 429
+ * - `POST /password { current, password, repeat }` → 204 | 400 | 401 | 429 | 500
  * - `DELETE / { confirm }` → 204 | 400 | 401
  */
 export function createProfileRouter(deps: ProfileDeps): Router {
   const router = Router();
 
-  /** Usuario de la sesión o responde 401 y devuelve `null`. */
-  async function currentUser(req: Request, res: Response) {
-    const supabase = deps.sessionClient(req, res);
-    if (!supabase) {
+  /** Usuario de la sesión o responde 401 (500 si falta la config o Neon Auth cae) y da `null`. */
+  async function currentUser(
+    req: Request,
+    res: Response,
+  ): Promise<{ auth: AuthProvider; user: AuthUser } | null> {
+    const auth = deps.authProvider(req, res);
+    if (!auth) {
       fail(res, 500, GENERIC_ERROR);
       return null;
     }
-    const { data } = await supabase.auth.getUser();
-    if (!data?.user) {
+    const { data: user, error } = await auth.getSession();
+    if (error) {
+      console.error('[perfil] Neon Auth no disponible:', error.code);
+      fail(res, 500, GENERIC_ERROR);
+      return null;
+    }
+    if (!user) {
       fail(res, 401, NO_SESSION);
       return null;
     }
-    return { supabase, user: data.user };
+    return { auth, user };
   }
 
   router.patch('/username', async (req, res) => {
@@ -70,21 +78,23 @@ export function createProfileRouter(deps: ProfileDeps): Router {
       const name = rawField(req.body, 'username').trim();
       if (!USERNAME_RE.test(name)) return fail(res, 400, USERNAME_ERROR);
 
-      const { data, error } = await ctx.supabase
-        .from('profiles')
-        .update({ username: name.toUpperCase() })
-        .eq('id', ctx.user.id)
-        .select('username')
-        .maybeSingle();
-      if (error) {
-        // 23505: el índice único profiles_username_key rechaza el duplicado.
-        if (error.code === '23505') return fail(res, 409, USERNAME_TAKEN);
-        console.error('[perfil] Error al cambiar el usuario:', error);
-        return fail(res, 500, USERNAME_FAILED);
-      }
-      if (!data) return fail(res, 500, USERNAME_FAILED);
-      res.json({ name: data.username });
+      const db = deps.getDb();
+      if (!db) return fail(res, 500, USERNAME_FAILED);
+      const username = name.toUpperCase();
+      const id = ctx.user.id;
+
+      // Una sola transacción: si el índice único rechaza el nombre, `scores` no cambia.
+      const [updated] = (await db.transaction([
+        db`update profiles set username = ${username} where id = ${id} returning username`,
+        db`update scores set player_name = ${username} where user_id = ${id}`,
+      ])) as [{ username: string }[], unknown];
+      if (!updated[0]) return fail(res, 500, USERNAME_FAILED);
+      res.json({ name: updated[0].username });
     } catch (error) {
+      // 23505: el índice único profiles_username_key rechaza el duplicado.
+      if ((error as { code?: string } | null)?.code === '23505') {
+        return fail(res, 409, USERNAME_TAKEN);
+      }
       console.error('[perfil] Error al cambiar el usuario:', error);
       fail(res, 500, USERNAME_FAILED);
     }
@@ -94,12 +104,13 @@ export function createProfileRouter(deps: ProfileDeps): Router {
     try {
       const ctx = await currentUser(req, res);
       if (!ctx) return;
-      const { user } = ctx;
+      const { auth, user } = ctx;
 
-      // Solo las cuentas con identidad email tienen contraseña.
-      const providers: unknown = user.app_metadata?.providers;
-      const hasPassword = Array.isArray(providers) && providers.includes('email');
-      if (!hasPassword || !user.email) return fail(res, 400, GENERIC_ERROR);
+      // Solo las cuentas con identidad de email tienen contraseña.
+      const db = deps.getDb();
+      if (!db || !(await hasPasswordFor(deps.getDb, user.id))) {
+        return fail(res, 400, GENERIC_ERROR);
+      }
 
       const current = rawField(req.body, 'current');
       const password = rawField(req.body, 'password');
@@ -109,28 +120,15 @@ export function createProfileRouter(deps: ProfileDeps): Router {
       if (password !== repeat) return fail(res, 400, 'Las contraseñas no coinciden.');
       if (password === current) return fail(res, 400, SAME_PASSWORD_ERROR);
 
-      const auth = deps.authClient(req, res).auth;
-
-      // Verifica la actual (cuenta en el límite por IP) y deja una sesión nueva.
-      const verify = await auth.signInWithPassword({ email: user.email, password: current });
-      if (verify.error) {
-        const known = verifyPasswordError(verify.error.code);
-        if (known) return fail(res, verify.error.code === RATE_LIMIT_STATUS ? 429 : 401, known);
-        console.error('[perfil] Error al verificar la contraseña:', verify.error);
+      // Neon Auth verifica la actual y cierra las sesiones de otros dispositivos.
+      const { error } = await auth.changePassword({ current, password });
+      if (error) {
+        if (error.status === 429) return fail(res, 429, RATE_LIMIT_ERROR);
+        const known = changePasswordError(error.code);
+        if (known) return fail(res, error.code === 'INVALID_PASSWORD' ? 401 : 400, known);
+        console.error('[perfil] Error al cambiar la contraseña:', error);
         return fail(res, 500, GENERIC_ERROR);
       }
-
-      const update = await auth.updateUser({ password });
-      if (update.error) {
-        const known = updatePasswordError(update.error.code);
-        if (known) return fail(res, update.error.code === RATE_LIMIT_STATUS ? 429 : 400, known);
-        console.error('[perfil] Error al cambiar la contraseña:', update.error);
-        return fail(res, 500, GENERIC_ERROR);
-      }
-
-      // Cierra las sesiones de otros dispositivos; la actual sigue abierta.
-      const out = await auth.signOut({ scope: 'others' });
-      if (out.error) console.error('[perfil] Error al cerrar otras sesiones:', out.error);
       res.status(204).end();
     } catch (error) {
       console.error('[perfil] Error al cambiar la contraseña:', error);
@@ -144,29 +142,33 @@ export function createProfileRouter(deps: ProfileDeps): Router {
       if (!ctx) return;
       const confirm = rawField(req.body, 'confirm').trim().toUpperCase();
 
-      const { data: profile, error } = await ctx.supabase
-        .from('profiles')
-        .select('username')
-        .eq('id', ctx.user.id)
-        .maybeSingle();
-      if (error || !profile) {
-        if (error) console.error('[perfil] Error al leer el perfil:', error);
-        return fail(res, 500, GENERIC_ERROR);
-      }
-      if (!confirm || confirm !== profile.username) {
+      const db = deps.getDb();
+      if (!db) return fail(res, 500, GENERIC_ERROR);
+      const id = ctx.user.id;
+
+      const rows = (await db`select username from profiles where id = ${id}`) as {
+        username: string;
+      }[];
+      // Sin perfil = reintento tras un borrado a medias (Neon ya limpio, Neon Auth no):
+      // basta con una confirmación no vacía.
+      const profile = rows[0];
+      if (!confirm || (profile && confirm !== profile.username)) {
         return fail(res, 400, 'El usuario no coincide.');
       }
 
-      // El cascade (0010, 0013) elimina su profiles y sus scores.
-      const { error: deleteError } = await deps.adminClient().auth.admin.deleteUser(ctx.user.id);
+      // Primero Neon (idempotente); si Neon Auth falla, repetir la petición funciona.
+      await db.transaction([
+        db`delete from scores where user_id = ${id}`,
+        db`delete from profiles where id = ${id}`,
+      ]);
+      const { error: deleteError } = await ctx.auth.deleteUser(id);
       if (deleteError) {
         console.error('[perfil] Error al eliminar la cuenta:', deleteError);
         return fail(res, 500, GENERIC_ERROR);
       }
 
-      // El usuario ya no existe: solo limpia las cookies de esta sesión.
-      const out = await ctx.supabase.auth.signOut({ scope: 'local' });
-      if (out.error) console.error('[perfil] Error al limpiar la sesión:', out.error);
+      // El usuario ya no existe: solo limpia la cookie de esta sesión.
+      ctx.auth.clearSession();
       res.status(204).end();
     } catch (error) {
       console.error('[perfil] Error al eliminar la cuenta:', error);

@@ -4,28 +4,21 @@ import {
   isMainModule,
   writeResponseToNodeResponse,
 } from '@angular/ssr/node';
-import { createClient } from '@supabase/supabase-js';
 import express, { type Request, type Response } from 'express';
 import { join } from 'node:path';
-import type { Database } from '@/lib/supabase/database.types';
-import { createApiRouter, type ApiClient } from './server/api';
+import { createApiRouter } from './server/api';
 import { createAuthRouter } from './server/auth-api';
 import { createAuthNavigationRouter } from './server/auth-navigation';
 import { contactEnvFromProcess, createContactRouter, sendWithResend } from './server/contact-api';
 import { createCsrfMiddleware } from './server/csrf';
+import { createDbFactory } from './server/db';
 import { apiErrorHandler } from './server/json-errors';
+import { createNeonAuth, type AuthProvider, type NeonAuthEnv } from './server/neon-auth';
 import { createProfileRouter } from './server/profile-api';
 import { createScoresRouter } from './server/scores-api';
 import { createSessionMiddleware } from './server/session';
-import {
-  createAdminClient,
-  createAuthActionClient,
-  createSessionClient,
-  type DbClient,
-  type SupabaseEnv,
-} from './server/supabase';
 
-// Variables de angular/.env (SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY). Opcional: en
+// Variables de .env (NEON_AUTH_*, NEON_API_KEY, DATABASE_URL, …). Opcional: en
 // producción llegan del entorno del proceso.
 try {
   process.loadEnvFile();
@@ -58,70 +51,41 @@ const siteUrl = (process.env['SITE_URL'] ?? (isProduction ? '' : 'http://localho
 );
 if (!siteUrl) throw new Error('Falta SITE_URL en el entorno (obligatoria en producción).');
 
-/** Configuración de Supabase para sesión y auth; `null` si faltan las variables. */
-function supabaseEnv(): SupabaseEnv | null {
-  const url = process.env['SUPABASE_URL'];
-  const publishableKey = process.env['SUPABASE_PUBLISHABLE_KEY'];
-  if (!url || !publishableKey) return null;
+/** Configuración de Neon Auth (SPEC 23); `null` si falta `NEON_AUTH_BASE_URL`. */
+function neonAuthEnv(): NeonAuthEnv | null {
+  const baseUrl = process.env['NEON_AUTH_BASE_URL'];
+  if (!baseUrl) return null;
+  const apiKey = process.env['NEON_API_KEY'];
+  const projectId = process.env['NEON_PROJECT_ID'];
+  const branchId = process.env['NEON_BRANCH_ID'];
   return {
-    url,
-    publishableKey,
-    secretKey: process.env['SUPABASE_SECRET_KEY'],
+    baseUrl,
+    siteUrl,
     secureCookies: isProduction,
+    platform: apiKey && projectId && branchId ? { apiKey, projectId, branchId } : undefined,
   };
 }
 
-/** Configuración obligatoria para las rutas de auth (lanza si falta). */
-function requireSupabaseEnv(): SupabaseEnv {
-  const env = supabaseEnv();
-  if (!env) throw new Error('Faltan SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY en el entorno.');
-  return env;
+/** Proveedor de Neon Auth de la petición (cookie `av_session`); `null` sin configuración. */
+function authProvider(req: Request, res: Response): AuthProvider | null {
+  const env = neonAuthEnv();
+  return env ? createNeonAuth(env, req, res) : null;
 }
 
-/** Cliente de sesión de la petición (cookies); `null` sin configuración. */
-function sessionClient(req: Request, res: Response): DbClient | null {
-  const env = supabaseEnv();
-  return env ? createSessionClient(env, req, res) : null;
-}
-
-/** Cliente Supabase de solo lectura; `null` si faltan las variables de entorno. */
-function createReadClient(): ApiClient | null {
-  const url = process.env['SUPABASE_URL'];
-  const key = process.env['SUPABASE_PUBLISHABLE_KEY'];
-  if (!url || !key) return null;
-  return createClient<Database>(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
+/** Cliente de Neon (`DATABASE_URL`, rol `arcade_app`); `null` si falta la variable. */
+const getDb = createDbFactory();
 
 // Las mutaciones de /api/* exigen Origin == SITE_URL y JSON (CSRF).
 app.use('/api', createCsrfMiddleware(siteUrl));
 
 // Auth (SPEC 26): sesión en cookies httpOnly.
-app.use(
-  '/api/auth',
-  express.json(),
-  createAuthRouter({
-    sessionClient,
-    authClient: (req, res) => createAuthActionClient(requireSupabaseEnv(), req, res),
-    adminClient: () => createAdminClient(requireSupabaseEnv()),
-    siteUrl,
-  }),
-);
+app.use('/api/auth', express.json(), createAuthRouter({ authProvider, getDb }));
 
 // Perfil (SPEC 26): usuario, contraseña y borrado; el id sale siempre de la sesión.
-app.use(
-  '/api/profile',
-  express.json(),
-  createProfileRouter({
-    sessionClient,
-    authClient: (req, res) => createAuthActionClient(requireSupabaseEnv(), req, res),
-    adminClient: () => createAdminClient(requireSupabaseEnv()),
-  }),
-);
+app.use('/api/profile', express.json(), createProfileRouter({ authProvider, getDb }));
 
 // Guardado de puntuación (SPEC 26): exige sesión; player_name lo pone el servidor.
-app.use('/api/scores', express.json(), createScoresRouter({ sessionClient }));
+app.use('/api/scores', express.json(), createScoresRouter({ authProvider, getDb }));
 
 // Contacto (SPEC 26): Resend con honeypot y validación de lib/contact.ts.
 app.use(
@@ -130,8 +94,8 @@ app.use(
   createContactRouter({ env: () => contactEnvFromProcess(), send: sendWithResend }),
 );
 
-// BFF de solo lectura (src/server/api.ts); responde 404 JSON a cualquier otra /api/*.
-app.use('/api', createApiRouter(createReadClient));
+// BFF de solo lectura sobre Neon (src/server/api.ts); responde 404 JSON a cualquier otra /api/*.
+app.use('/api', createApiRouter(getDb));
 
 // Errores de /api/* (p. ej. JSON mal formado) siempre en JSON, sin traza.
 app.use('/api', apiErrorHandler);
@@ -148,10 +112,10 @@ app.use(
 );
 
 // Rutas Express de navegación de auth (OAuth y callback); el resto de /auth/* es de Angular.
-app.use('/auth', createAuthNavigationRouter({ sessionClient, siteUrl }));
+app.use('/auth', createAuthNavigationRouter({ authProvider }));
 
 // Sesión: refresca cookies, deja res.locals.user y protege /perfil (302 a /login).
-app.use(createSessionMiddleware(sessionClient));
+app.use(createSessionMiddleware(authProvider, getDb));
 
 /**
  * Handle all other requests by rendering the Angular application. El jugador resuelto va

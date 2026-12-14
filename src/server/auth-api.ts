@@ -1,48 +1,47 @@
-import { Router, type Request, type Response } from 'express';
+import { Router, type Response } from 'express';
 import {
   EMAIL_ERROR,
+  OTP_ERROR,
   isValidEmail,
+  isValidOtp,
   validatePassword,
   validateSignIn,
   validateSignUp,
 } from '@/lib/auth-validation';
 import {
+  EMAIL_NOT_VERIFIED,
   GENERIC_ERROR,
   INVALID_CREDENTIALS,
+  RATE_LIMIT_ERROR,
+  otpError,
   signInError,
   signUpError,
-  updatePasswordError,
 } from '@/lib/auth-errors';
+import type { DbFactory } from './db';
+import type { AuthError, AuthProviderFactory } from './neon-auth';
 import { resolveSessionUser } from './session';
-import type { DbClient } from './supabase';
 
-/** Dependencias del router de auth; los clientes se inyectan para poder probarlo. */
+/** Dependencias del router de auth; se inyectan para poder probarlo. */
 export interface AuthDeps {
-  /** Cliente con la sesión de las cookies de la petición (clave publicable). */
-  sessionClient: (req: Request, res: Response) => DbClient | null;
-  /** Clave secreta + IP del jugador: SOLO para `auth.*` de sign-up/sign-in (SPEC 17). */
-  authClient: (req: Request, res: Response) => DbClient;
-  /** Clave secreta sin sesión: solo `email_for_username`. */
-  adminClient: () => DbClient;
-  /** Origen público fijo (`SITE_URL`); nunca se deriva de `Origin`/`Host`. */
-  siteUrl: string;
+  /** Neon Auth (SPEC 23): proveedor de la petición; `null` si falta la configuración. */
+  authProvider: AuthProviderFactory;
+  /** Cliente de Neon (perfiles: usuario libre y usuario → email). */
+  getDb: DbFactory;
 }
 
-/** Código HTTP de cada error de Auth conocido. */
+/** Código HTTP de cada error de Neon Auth (Better Auth) conocido; el resto, 400. */
 const STATUS_BY_CODE: Record<string, number> = {
-  user_already_exists: 409,
-  email_exists: 409,
-  weak_password: 400,
-  over_request_rate_limit: 429,
-  over_email_send_rate_limit: 429,
-  email_not_confirmed: 401,
-  invalid_credentials: 401,
-  same_password: 400,
+  USER_ALREADY_EXISTS: 409,
+  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: 409,
+  INVALID_EMAIL_OR_PASSWORD: 401,
+  INVALID_PASSWORD: 401,
+  INVALID_EMAIL: 401,
+  EMAIL_NOT_VERIFIED: 403,
+  TOO_MANY_ATTEMPTS: 429,
 };
 
-/** Enlace de recuperación inválido, caducado o ya usado. */
-const INVALID_LINK =
-  'El enlace no es válido o ha caducado. Pide uno nuevo desde el inicio de sesión.';
+/** Mensaje cuando no se puede enviar el correo con el código. */
+const SEND_ERROR = 'No se pudo enviar el correo. Inténtalo de nuevo.';
 
 /** Campo de texto del cuerpo JSON; vacío si no es una cadena. */
 export function textField(body: unknown, name: string): string {
@@ -50,23 +49,48 @@ export function textField(body: unknown, name: string): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-function fail(res: Response, status: number, error: string): void {
-  res.status(status).json({ error });
+/** Contraseña del cuerpo JSON (sin `trim`); vacía si no es una cadena. */
+function passwordField(body: unknown): string {
+  const value = (body as Record<string, unknown> | null | undefined)?.['password'];
+  return typeof value === 'string' ? value : '';
 }
 
-/** Responde con el mensaje conocido de un error de Auth, o registra y da el genérico. */
+function fail(res: Response, status: number, error: string, extra: object = {}): void {
+  res.status(status).json({ error, ...extra });
+}
+
+/**
+ * Responde a un error de Neon Auth: 429 con el aviso de límite, el mensaje conocido con su
+ * código HTTP, o (si es desconocido) lo registra y da el genérico `fallback` con 500.
+ */
 function authFailure(
   res: Response,
   label: string,
-  error: { code?: string },
+  error: AuthError,
   message: string | null,
+  fallback = GENERIC_ERROR,
 ): void {
-  if (message) return fail(res, STATUS_BY_CODE[error.code ?? ''] ?? 400, message);
+  if (error.status === 429) return fail(res, 429, RATE_LIMIT_ERROR);
+  if (message) return fail(res, STATUS_BY_CODE[error.code] ?? 400, message);
   console.error(`[auth] Error en ${label}:`, error);
-  fail(res, 500, GENERIC_ERROR);
+  fail(res, 500, fallback);
 }
 
-/** Rutas `/api/auth/*` del BFF. La sesión vive en cookies `httpOnly`, nunca en el navegador. */
+/**
+ * Email del usuario con ese username (`profiles` ⨝ `neon_auth."user"`); `null` si no existe.
+ * Lanza si la BD falla.
+ */
+async function emailForUsername(deps: AuthDeps, username: string): Promise<string | null> {
+  const db = deps.getDb();
+  if (!db) throw new Error('DATABASE_URL no configurada');
+  const rows = (await db`
+    select u.email from profiles p
+    join neon_auth."user" u on u.id = p.id
+    where p.username = ${username.toUpperCase()}`) as { email: string }[];
+  return rows[0]?.email ?? null;
+}
+
+/** Rutas `/api/auth/*` del BFF. La sesión vive en una cookie `httpOnly`, nunca en el navegador. */
 export function createAuthRouter(deps: AuthDeps): Router {
   const router = Router();
 
@@ -74,8 +98,8 @@ export function createAuthRouter(deps: AuthDeps): Router {
   router.get('/me', async (req, res) => {
     res.setHeader('Cache-Control', 'private, no-store');
     try {
-      const supabase = deps.sessionClient(req, res);
-      res.json({ user: supabase ? await resolveSessionUser(supabase) : null });
+      const auth = deps.authProvider(req, res);
+      res.json({ user: auth ? await resolveSessionUser(auth, deps.getDb) : null });
     } catch {
       fail(res, 500, 'read_failed');
     }
@@ -85,40 +109,22 @@ export function createAuthRouter(deps: AuthDeps): Router {
   router.post('/sign-up', async (req, res) => {
     const username = textField(req.body, 'username');
     const email = textField(req.body, 'email');
-    const rawPassword = (req.body as Record<string, unknown> | undefined)?.['password'];
-    const password = typeof rawPassword === 'string' ? rawPassword : '';
+    const password = passwordField(req.body);
 
     const invalid = validateSignUp({ username, email, password });
     if (invalid) return fail(res, 400, invalid);
 
     try {
-      // `profiles` es de lectura pública: comprueba que el usuario esté libre.
-      const supabase = deps.sessionClient(req, res);
-      if (!supabase) return fail(res, 500, GENERIC_ERROR);
-      const { data: taken, error: lookupError } = await supabase
-        .from('profiles')
-        .select('id')
-        .eq('username', username.toUpperCase())
-        .maybeSingle();
-      if (lookupError) {
-        console.error('[auth] Error al comprobar el usuario:', lookupError);
-        return fail(res, 500, GENERIC_ERROR);
-      }
-      if (taken) return fail(res, 409, 'Ese usuario ya existe.');
+      const auth = deps.authProvider(req, res);
+      const db = deps.getDb();
+      if (!auth || !db) return fail(res, 500, GENERIC_ERROR);
+      const taken = await db`select 1 from profiles where username = ${username.toUpperCase()}`;
+      if (taken.length > 0) return fail(res, 409, 'Ese usuario ya existe.');
 
-      const { data, error } = await deps.authClient(req, res).auth.signUp({
-        email,
-        password,
-        options: { data: { username }, emailRedirectTo: `${deps.siteUrl}/auth/callback` },
-      });
+      // `name` = username: `ensureProfile` lo usa al crear el perfil tras verificar el email.
+      const { data, error } = await auth.signUp({ email, password, name: username });
       if (error) return authFailure(res, 'signUp', error, signUpError(error.code));
-
-      // Con confirmación activa, un correo ya registrado no da error: devuelve un usuario
-      // sin identidades.
-      if (data.user && data.user.identities?.length === 0) {
-        return fail(res, 409, 'Ese correo ya está registrado.');
-      }
-      res.status(201).json({ needsConfirmation: !data.session, email });
+      res.status(201).json({ needsConfirmation: !data.hasSession, email });
     } catch (error) {
       console.error('[auth] Error en signUp:', error);
       fail(res, 500, GENERIC_ERROR);
@@ -126,29 +132,31 @@ export function createAuthRouter(deps: AuthDeps): Router {
   });
 
   // POST /api/auth/sign-in { identifier, password } → 204
+  // Email sin verificar → 403 { error, needsVerification: true, email } para abrir la pantalla de código.
   router.post('/sign-in', async (req, res) => {
     const identifier = textField(req.body, 'identifier');
-    const rawPassword = (req.body as Record<string, unknown> | undefined)?.['password'];
-    const password = typeof rawPassword === 'string' ? rawPassword : '';
+    const password = passwordField(req.body);
 
     const invalid = validateSignIn({ identifier, password });
     if (invalid) return fail(res, 400, invalid);
 
     try {
+      const auth = deps.authProvider(req, res);
+      if (!auth) return fail(res, 500, GENERIC_ERROR);
       let email = identifier;
       if (!identifier.includes('@')) {
-        const { data, error } = await deps
-          .adminClient()
-          .rpc('email_for_username', { p_username: identifier });
-        if (error) throw error;
+        const resolved = await emailForUsername(deps, identifier);
         // Usuario inexistente: mismo mensaje que contraseña mala (no enumerar).
-        if (!data) return fail(res, 401, INVALID_CREDENTIALS);
-        email = data;
+        if (!resolved) return fail(res, 401, INVALID_CREDENTIALS);
+        email = resolved;
       }
 
-      const { error } = await deps
-        .authClient(req, res)
-        .auth.signInWithPassword({ email, password });
+      const { error } = await auth.signIn({ email, password });
+      if (error?.code === 'EMAIL_NOT_VERIFIED') {
+        // Better Auth comprueba la contraseña antes que la verificación: solo llega aquí quien
+        // la conoce, así que devolver el email no enumera cuentas.
+        return fail(res, 403, EMAIL_NOT_VERIFIED, { needsVerification: true, email });
+      }
       if (error) return authFailure(res, 'signIn', error, signInError(error.code));
       res.status(204).end();
     } catch (error) {
@@ -157,14 +165,51 @@ export function createAuthRouter(deps: AuthDeps): Router {
     }
   });
 
-  // POST /api/auth/sign-out → 204 (borra las cookies de sesión)
+  // POST /api/auth/sign-out → 204 (borra la cookie de sesión)
   router.post('/sign-out', async (req, res) => {
     try {
-      await deps.sessionClient(req, res)?.auth.signOut();
+      const { error } = (await deps.authProvider(req, res)?.signOut()) ?? { error: null };
+      // La cookie del BFF ya está borrada; el fallo de Neon Auth solo se registra.
+      if (error) console.error('[auth] Error en signOut:', error);
       res.status(204).end();
     } catch (error) {
       console.error('[auth] Error en signOut:', error);
       fail(res, 500, GENERIC_ERROR);
+    }
+  });
+
+  // POST /api/auth/verify-email { email, otp } → 204 (verifica el email y abre sesión)
+  router.post('/verify-email', async (req, res) => {
+    const email = textField(req.body, 'email');
+    const otp = textField(req.body, 'otp');
+    if (!isValidEmail(email)) return fail(res, 400, EMAIL_ERROR);
+    if (!isValidOtp(otp)) return fail(res, 400, OTP_ERROR);
+
+    try {
+      const auth = deps.authProvider(req, res);
+      if (!auth) return fail(res, 500, GENERIC_ERROR);
+      const { error } = await auth.verifyEmailOtp(email, otp);
+      if (error) return authFailure(res, 'verifyEmail', error, otpError(error.code));
+      res.status(204).end();
+    } catch (error) {
+      console.error('[auth] Error en verifyEmail:', error);
+      fail(res, 500, GENERIC_ERROR);
+    }
+  });
+
+  // POST /api/auth/resend-code { email } → 204 (reenvía el código de verificación)
+  router.post('/resend-code', async (req, res) => {
+    const email = textField(req.body, 'email');
+    if (!isValidEmail(email)) return fail(res, 400, EMAIL_ERROR);
+    try {
+      const auth = deps.authProvider(req, res);
+      if (!auth) return fail(res, 500, SEND_ERROR);
+      const { error } = await auth.sendVerificationOtp(email);
+      if (error) return authFailure(res, 'sendVerificationOtp', error, null, SEND_ERROR);
+      res.status(204).end();
+    } catch (error) {
+      console.error('[auth] Error en sendVerificationOtp:', error);
+      fail(res, 500, SEND_ERROR);
     }
   });
 
@@ -173,51 +218,32 @@ export function createAuthRouter(deps: AuthDeps): Router {
     const email = textField(req.body, 'email');
     if (!isValidEmail(email)) return fail(res, 400, EMAIL_ERROR);
     try {
-      // Cliente con cookies: el verificador PKCE queda en el navegador que lo pide y
-      // `/api/auth/recovery` lo necesita para canjear el código.
-      const supabase = deps.sessionClient(req, res);
-      if (!supabase) return fail(res, 500, GENERIC_ERROR);
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${deps.siteUrl}/auth/reset-password`,
-      });
-      if (error) {
-        if (
-          error.code === 'over_email_send_rate_limit' ||
-          error.code === 'over_request_rate_limit'
-        ) {
-          return authFailure(res, 'resetPasswordForEmail', error, signUpError(error.code));
-        }
-        console.error('[auth] Error en resetPasswordForEmail:', error);
-        return fail(res, 500, 'No se pudo enviar el correo. Inténtalo de nuevo.');
-      }
+      const auth = deps.authProvider(req, res);
+      if (!auth) return fail(res, 500, SEND_ERROR);
+      const { error } = await auth.requestPasswordResetOtp(email);
+      if (error) return authFailure(res, 'requestPasswordResetOtp', error, null, SEND_ERROR);
       res.status(204).end();
     } catch (error) {
-      console.error('[auth] Error en resetPasswordForEmail:', error);
-      fail(res, 500, 'No se pudo enviar el correo. Inténtalo de nuevo.');
+      console.error('[auth] Error en requestPasswordResetOtp:', error);
+      fail(res, 500, SEND_ERROR);
     }
   });
 
-  // POST /api/auth/recovery { code, password } → 204 (canjea el código y fija la contraseña)
+  // POST /api/auth/recovery { email, otp, password } → 204 (canjea el código y fija la contraseña)
   router.post('/recovery', async (req, res) => {
-    const code = textField(req.body, 'code');
-    const rawPassword = (req.body as Record<string, unknown> | undefined)?.['password'];
-    const password = typeof rawPassword === 'string' ? rawPassword : '';
-    if (!code) return fail(res, 400, INVALID_LINK);
+    const email = textField(req.body, 'email');
+    const otp = textField(req.body, 'otp');
+    const password = passwordField(req.body);
+    if (!isValidEmail(email)) return fail(res, 400, EMAIL_ERROR);
+    if (!isValidOtp(otp)) return fail(res, 400, OTP_ERROR);
     const weak = validatePassword(password);
     if (weak) return fail(res, 400, weak);
 
     try {
-      const supabase = deps.sessionClient(req, res);
-      if (!supabase) return fail(res, 500, GENERIC_ERROR);
-      const exchange = await supabase.auth.exchangeCodeForSession(code);
-      if (exchange.error) {
-        console.error('[auth] exchangeCodeForSession (recovery):', exchange.error.message);
-        return fail(res, 400, INVALID_LINK);
-      }
-      const { error } = await supabase.auth.updateUser({ password });
-      if (error) {
-        return authFailure(res, 'updateUser (recovery)', error, updatePasswordError(error.code));
-      }
+      const auth = deps.authProvider(req, res);
+      if (!auth) return fail(res, 500, GENERIC_ERROR);
+      const { error } = await auth.resetPasswordWithOtp(email, otp, password);
+      if (error) return authFailure(res, 'resetPassword', error, otpError(error.code));
       res.status(204).end();
     } catch (error) {
       console.error('[auth] Error en recovery:', error);

@@ -1,0 +1,29 @@
+<div class="field">
+  <label [for]="inputId()">Código de {{ length }} dígitos</label>
+  <input
+    #field
+    type="text"
+    class="code-input"
+    inputmode="numeric"
+    autocomplete="one-time-code"
+    pattern="[0-9]*"
+    placeholder="000000"
+    [id]="inputId()"
+    [attr.maxlength]="length"
+    [value]="value()"
+    [disabled]="disabled()"
+    [attr.aria-invalid]="invalid()"
+    [attr.aria-describedby]="describedBy()"
+    (input)="onInput($event)"
+  />
+  @if (resendable()) {
+    <button
+      type="button"
+      class="btn ghost resend-btn"
+      [disabled]="resending() || disabled()"
+      (click)="resend.emit()"
+    >
+      {{ resending() ? 'REENVIANDO…' : 'REENVIAR CÓDIGO' }}
+    </button>
+  }
+</div>

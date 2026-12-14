@@ -44,7 +44,7 @@ Línea base de la spec (FPS CPU ×6 neon): Frogger 50, Arkanoid 43, Snake 47, Te
 
 5. **Corrección:** aplica el patrón con el cambio mínimo. Solo editas `src/lib/<juego>/*`, `src/lib/canvas-cache.ts` (si hay que crearlo o ampliarlo de forma compatible con los demás juegos) y, si hace falta, `docs/scripts/perf.mjs`. No dupliques lógica de caché en el motor: usa el helper.
 
-6. **Fuera de alcance (SPEC 14):** cambios visuales, de jugabilidad, de skins o de HUD Angular; elementos que cambian cada frame (rana, explosiones, nave, partículas, textos del HUD del canvas); escalado por `devicePixelRatio`, OffscreenCanvas/worker, WebGL; optimizar Angular, assets, Supabase o bundle; CI. **No** agrupes todo en un path por color con un solo `shadowBlur` (cambia los solapes). **No** reduzcas el glow en `pointer: coarse`.
+6. **Fuera de alcance (SPEC 14):** cambios visuales, de jugabilidad, de skins o de HUD Angular; elementos que cambian cada frame (rana, explosiones, nave, partículas, textos del HUD del canvas); escalado por `devicePixelRatio`, OffscreenCanvas/worker, WebGL; optimizar Angular, assets, Neon o bundle; CI. **No** agrupes todo en un path por color con un solo `shadowBlur` (cambia los solapes). **No** reduzcas el glow en `pointer: coarse`.
 
 7. **Verificación** (todo debe cumplirse):
    - `npm run perf`: el juego ≥58 FPS con CPU ×6 en todos sus skins y JS/frame ≤ línea base.

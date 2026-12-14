@@ -17,7 +17,7 @@ const SESSION_KEY = makeStateKey<SessionUser | null>('session-user');
 /**
  * Única fuente del jugador actual. En el servidor lo lee de `REQUEST_CONTEXT` (lo fija
  * `server.ts`) y lo vuelca en `TransferState`; en el navegador lo recupera de ahí o, en
- * rutas `Client` sin SSR, llama a `GET /api/auth/me`. No hace mutaciones ni usa `supabase-js`.
+ * rutas `Client` sin SSR, llama a `GET /api/auth/me`. No hace mutaciones ni usa SDK de auth.
  */
 @Injectable({ providedIn: 'root' })
 export class SessionService {

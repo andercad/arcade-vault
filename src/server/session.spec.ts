@@ -1,51 +1,79 @@
 import express from 'express';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { Db } from './db';
+import type { AuthError, AuthProvider, AuthUser } from './neon-auth';
 import { createSessionMiddleware, resolveSessionUser } from './session';
-import type { DbClient } from './supabase';
 
 interface FakeOptions {
-  claims?: Record<string, unknown> | null;
+  user?: Partial<AuthUser> | null;
+  /** Error de Neon Auth al pedir la sesión. */
+  authError?: AuthError;
+  /** Username ya guardado en `profiles`; `null`/ausente = no hay perfil y se crea. */
   username?: string | null;
-  /** Cookie que "refresca" `getClaims` (para comprobar que el 302 la conserva). */
+  /** La cuenta tiene identidad `credential`. */
+  credential?: boolean;
+  /** Cookie que "renueva" `getSession` (para comprobar que el 302 la conserva). */
   refreshCookie?: string;
+  /** La BD falla en cada consulta. */
+  dbError?: boolean;
 }
 
-/** Cliente falso: `getClaims` y `from('profiles').select().eq().maybeSingle()`. */
-function fakeClient(options: FakeOptions, res?: express.Response): DbClient {
+/** Proveedor falso: solo `getSession` (y `signOut`). */
+function fakeAuth(options: FakeOptions, res?: express.Response): AuthProvider {
   return {
-    auth: {
-      getClaims: () => {
-        if (options.refreshCookie) res?.append('Set-Cookie', options.refreshCookie);
-        return Promise.resolve({ data: options.claims ? { claims: options.claims } : null });
-      },
+    getSession: () => {
+      if (options.refreshCookie) res?.append('Set-Cookie', options.refreshCookie);
+      if (options.authError) return Promise.resolve({ data: null, error: options.authError });
+      const user = options.user
+        ? { id: 'u1', email: '', name: '', image: null, emailVerified: true, ...options.user }
+        : null;
+      return Promise.resolve({ data: user, error: null });
     },
-    from: () => ({
-      select: () => ({
-        eq: () => ({
-          maybeSingle: () => Promise.resolve({ data: { username: options.username ?? null } }),
-        }),
-      }),
-    }),
-  } as unknown as DbClient;
+    signOut: () => Promise.resolve({ data: null, error: null }),
+  } as unknown as AuthProvider;
+}
+
+/** Neon falso: `select` del perfil, `insert` perezoso (devuelve el username recibido) e identidad. */
+function fakeDb(options: FakeOptions, created: unknown[][] = []): Db {
+  const db = (strings: TemplateStringsArray, ...values: unknown[]): Promise<unknown[]> => {
+    if (options.dbError) return Promise.reject(new Error('db down'));
+    const sql = strings.join('?');
+    if (sql.includes('neon_auth.account')) {
+      return Promise.resolve(options.credential ? [{ '?column?': 1 }] : []);
+    }
+    if (sql.includes('select username')) {
+      return Promise.resolve(options.username ? [{ username: options.username }] : []);
+    }
+    created.push(values);
+    return Promise.resolve([{ username: values[1] }]);
+  };
+  return db as unknown as Db;
 }
 
 describe('resolveSessionUser', () => {
-  it('null sin claims', async () => {
-    expect(await resolveSessionUser(fakeClient({ claims: null }))).toBeNull();
+  it('null sin sesión', async () => {
+    expect(await resolveSessionUser(fakeAuth({ user: null }), () => fakeDb({}))).toBeNull();
   });
 
-  it('mapea claims y perfil', async () => {
-    const user = await resolveSessionUser(
-      fakeClient({
-        claims: {
-          sub: 'u1',
-          user_metadata: { avatar_url: 'https://img.test/a.png' },
-          app_metadata: { providers: ['email', 'google'] },
-        },
-        username: 'ANDER',
-      }),
-    );
+  it('null si Neon Auth falla (y lo registra si es 5xx)', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const options: FakeOptions = { authError: { code: 'NETWORK_ERROR', status: 502 } };
+    expect(await resolveSessionUser(fakeAuth(options), () => fakeDb(options))).toBeNull();
+    expect(spy).toHaveBeenCalled();
+    spy.mockClear();
+    const denied: FakeOptions = { authError: { code: 'INVALID_ORIGIN', status: 403 } };
+    expect(await resolveSessionUser(fakeAuth(denied), () => fakeDb(denied))).toBeNull();
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('mapea usuario, perfil e identidad de contraseña', async () => {
+    const options: FakeOptions = {
+      user: { id: 'u1', image: 'https://img.test/a.png' },
+      username: 'ANDER',
+      credential: true,
+    };
+    const user = await resolveSessionUser(fakeAuth(options), () => fakeDb(options));
     expect(user).toEqual({
       id: 'u1',
       name: 'ANDER',
@@ -54,17 +82,26 @@ describe('resolveSessionUser', () => {
     });
   });
 
-  it('PLAYER si falta el perfil, avatar solo https y sin identidad email', async () => {
-    const user = await resolveSessionUser(
-      fakeClient({
-        claims: {
-          sub: 'u2',
-          user_metadata: { picture: 'http://img.test/a.png' },
-          app_metadata: { providers: ['github'] },
-        },
-      }),
-    );
-    expect(user).toEqual({ id: 'u2', name: 'PLAYER', avatarUrl: null, hasPassword: false });
+  it('crea el perfil perezoso con el name de Neon Auth', async () => {
+    const created: unknown[][] = [];
+    const options: FakeOptions = {
+      user: { id: 'u3', email: 'x@y.z', name: 'Nuevo' },
+    };
+    const user = await resolveSessionUser(fakeAuth(options), () => fakeDb(options, created));
+    expect(user?.name).toBe('NUEVO');
+    expect(created).toEqual([['u3', 'NUEVO']]);
+  });
+
+  it('PLAYER sin BD o si falla; avatar solo https; sin contraseña', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const options: FakeOptions = {
+      user: { id: 'u2', image: 'http://img.test/a.png' },
+      dbError: true,
+      credential: true,
+    };
+    const expected = { id: 'u2', name: 'PLAYER', avatarUrl: null, hasPassword: false };
+    expect(await resolveSessionUser(fakeAuth(options), () => fakeDb(options))).toEqual(expected);
+    expect(await resolveSessionUser(fakeAuth(options), () => null)).toEqual(expected);
   });
 });
 
@@ -76,7 +113,12 @@ describe('createSessionMiddleware', () => {
 
   beforeAll(async () => {
     const app = express();
-    app.use(createSessionMiddleware((_req, res) => (configured ? fakeClient(options, res) : null)));
+    app.use(
+      createSessionMiddleware(
+        (_req, res) => (configured ? fakeAuth(options, res) : null),
+        () => fakeDb(options),
+      ),
+    );
     app.use((_req, res) => void res.json({ user: res.locals['user'] }));
     server = await new Promise<Server>((resolve) => {
       const s = app.listen(0, () => resolve(s));
@@ -85,7 +127,7 @@ describe('createSessionMiddleware', () => {
   });
 
   beforeEach(() => {
-    options = { claims: null };
+    options = { user: null };
     configured = true;
   });
 
@@ -93,16 +135,16 @@ describe('createSessionMiddleware', () => {
 
   const get = (path: string) => fetch(`${base}${path}`, { redirect: 'manual' });
 
-  it('/perfil sin sesión → 302 a /login conservando las cookies del refresco', async () => {
-    options = { claims: null, refreshCookie: 'sb=1; Path=/' };
+  it('/perfil sin sesión → 302 a /login conservando la cookie renovada', async () => {
+    options = { user: null, refreshCookie: 'av_session=; Max-Age=0; Path=/' };
     const res = await get('/perfil');
     expect(res.status).toBe(302);
     expect(res.headers.get('location')).toBe('/login');
-    expect(res.headers.get('set-cookie')).toContain('sb=1');
+    expect(res.headers.get('set-cookie')).toContain('av_session=');
   });
 
   it('/perfil con sesión pasa y expone el usuario', async () => {
-    options = { claims: { sub: 'u1' }, username: 'ANDER' };
+    options = { user: { id: 'u1' }, username: 'ANDER' };
     const res = await get('/perfil');
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
@@ -116,7 +158,7 @@ describe('createSessionMiddleware', () => {
   });
 
   it('no actúa sobre /api ni sobre estáticos', async () => {
-    options = { claims: null };
+    options = { user: null };
     expect(await (await get('/api/x')).json()).toEqual({});
     expect(await (await get('/logo.svg')).json()).toEqual({});
   });
