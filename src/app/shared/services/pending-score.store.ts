@@ -29,7 +29,7 @@ export class PendingScoreStore {
 
   /** Devuelve la pendiente válida o `null`; una inválida se borra. */
   read(): PendingScore | null {
-    let raw: string | null = null;
+    let raw: string | null;
     try {
       raw = this.storage()?.getItem(KEY) ?? null;
     } catch {
