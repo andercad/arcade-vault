@@ -1,25 +1,34 @@
 import express from 'express';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { Db } from './db';
 import { createScoresRouter } from './scores-api';
 import type { DbClient } from './supabase';
 
 interface Fakes {
   userId: string | null;
-  game: { data: { id: string } | null; error: unknown };
-  profile: { data: { username: string } | null; error: unknown };
-  insert: { error: unknown };
-  inserted: unknown[];
+  /** Filas de `games` para el id pedido. */
+  games: unknown[] | Error;
+  /** Filas de `profiles` del usuario (vacío = sin perfil: se crea). */
+  profiles: { username: string }[];
+  insertError: Error | null;
+  /** Inserts de `scores`: valores interpolados. */
+  inserted: unknown[][];
+  /** Inserts de `profiles`: valores interpolados. */
+  profilesCreated: unknown[][];
   sessionNull: boolean;
+  dbNull: boolean;
 }
 
 const fresh = (): Fakes => ({
   userId: 'u1',
-  game: { data: { id: 'snake' }, error: null },
-  profile: { data: { username: 'ANDER' }, error: null },
-  insert: { error: null },
+  games: [{ id: 'snake' }],
+  profiles: [{ username: 'ANDER' }],
+  insertError: null,
   inserted: [],
+  profilesCreated: [],
   sessionNull: false,
+  dbNull: false,
 });
 
 describe('createScoresRouter', () => {
@@ -30,27 +39,43 @@ describe('createScoresRouter', () => {
 
   const client = {
     auth: {
-      getUser: () => Promise.resolve({ data: { user: f.userId ? { id: f.userId } : null } }),
-    },
-    from: (table: string) => ({
-      select: () => ({
-        eq: () => ({
-          maybeSingle: () => Promise.resolve(table === 'games' ? f.game : f.profile),
+      getUser: () =>
+        Promise.resolve({
+          data: {
+            user: f.userId
+              ? { id: f.userId, email: 'ander@x.y', user_metadata: { username: 'Ander' } }
+              : null,
+          },
         }),
-      }),
-      insert: (row: unknown) => {
-        f.inserted.push(row);
-        return Promise.resolve(f.insert);
-      },
-    }),
+    },
   } as unknown as DbClient;
+
+  const db = ((strings: TemplateStringsArray, ...values: unknown[]): Promise<unknown[]> => {
+    const sql = strings.join('?').replace(/\s+/g, ' ').trim();
+    if (sql.startsWith('select id from games')) {
+      return f.games instanceof Error ? Promise.reject(f.games) : Promise.resolve(f.games);
+    }
+    if (sql.startsWith('select username from profiles')) return Promise.resolve(f.profiles);
+    if (sql.startsWith('insert into profiles')) {
+      f.profilesCreated.push(values);
+      return Promise.resolve([{ username: values[1] }]);
+    }
+    if (sql.startsWith('insert into scores')) {
+      f.inserted.push(values);
+      return f.insertError ? Promise.reject(f.insertError) : Promise.resolve([]);
+    }
+    return Promise.reject(new Error(`SQL inesperado: ${sql}`));
+  }) as unknown as Db;
 
   beforeAll(async () => {
     const app = express();
     app.use(
       '/api/scores',
       express.json(),
-      createScoresRouter({ sessionClient: () => (f.sessionNull ? null : client) }),
+      createScoresRouter({
+        sessionClient: () => (f.sessionNull ? null : client),
+        getDb: () => (f.dbNull ? null : db),
+      }),
     );
     server = await new Promise<Server>((resolve) => {
       const s = app.listen(0, () => resolve(s));
@@ -82,20 +107,20 @@ describe('createScoresRouter', () => {
   it('guarda con 201 y el nombre del perfil del servidor', async () => {
     const res = await post({ gameId: 'snake', score: 10 });
     expect(res.status).toBe(201);
-    expect(f.inserted).toEqual([{ game_id: 'snake', player_name: 'ANDER', score: 10 }]);
+    expect(f.inserted).toEqual([['snake', 'u1', 'ANDER', 10]]);
   });
 
   it('ignora un player_name enviado por el cliente', async () => {
     await post({ gameId: 'snake', score: 10, player_name: 'HACKER', name: 'HACKER' });
-    expect(f.inserted).toEqual([{ game_id: 'snake', player_name: 'ANDER', score: 10 }]);
+    expect(f.inserted).toEqual([['snake', 'u1', 'ANDER', 10]]);
   });
 
   it('recorta score a 1.000.000 y admite 0', async () => {
     await post({ gameId: 'snake', score: 5_000_000 });
     await post({ gameId: 'snake', score: 0 });
     expect(f.inserted).toEqual([
-      { game_id: 'snake', player_name: 'ANDER', score: 1_000_000 },
-      { game_id: 'snake', player_name: 'ANDER', score: 0 },
+      ['snake', 'u1', 'ANDER', 1_000_000],
+      ['snake', 'u1', 'ANDER', 0],
     ]);
   });
 
@@ -123,26 +148,37 @@ describe('createScoresRouter', () => {
   });
 
   it('juego inexistente → 404', async () => {
-    f.game = { data: null, error: null };
+    f.games = [];
     const res = await post({ gameId: 'nope', score: 10 });
     expect(res.status).toBe(404);
     expect(f.inserted).toEqual([]);
   });
 
-  it('error de lectura o sin perfil → 500 genérico', async () => {
-    f.profile = { data: null, error: null };
+  it('crea el perfil perezoso con el username de la sesión si no existe', async () => {
+    f.profiles = [];
+    const res = await post({ gameId: 'snake', score: 10 });
+    expect(res.status).toBe(201);
+    expect(f.profilesCreated).toEqual([['u1', 'ANDER']]);
+    expect(f.inserted).toEqual([['snake', 'u1', 'ANDER', 10]]);
+  });
+
+  it('error de lectura del juego → 500 genérico y no inserta', async () => {
+    f.games = new Error('db down');
     expect((await post({ gameId: 'snake', score: 10 })).status).toBe(500);
-    f.profile = { data: { username: 'ANDER' }, error: null };
-    f.game = { data: null, error: { message: 'x' } };
-    expect((await post({ gameId: 'snake', score: 10 })).status).toBe(500);
+    expect(f.inserted).toEqual([]);
     expect(logged).toHaveBeenCalled();
   });
 
-  it('fallo al insertar (RLS/CHECK) → 500 con { error }', async () => {
-    f.insert = { error: { message: 'rls' } };
+  it('fallo al insertar → 500 con { error }', async () => {
+    f.insertError = new Error('check');
     const res = await post({ gameId: 'snake', score: 10 });
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: expect.any(String) });
+  });
+
+  it('sin DATABASE_URL → 500', async () => {
+    f.dbNull = true;
+    expect((await post({ gameId: 'snake', score: 10 })).status).toBe(500);
   });
 
   it('sin configuración de Supabase → 500', async () => {

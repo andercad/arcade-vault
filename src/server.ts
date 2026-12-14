@@ -97,6 +97,7 @@ app.use(
     sessionClient,
     authClient: (req, res) => createAuthActionClient(requireSupabaseEnv(), req, res),
     adminClient: () => createAdminClient(requireSupabaseEnv()),
+    getDb,
     siteUrl,
   }),
 );
@@ -113,7 +114,7 @@ app.use(
 );
 
 // Guardado de puntuación (SPEC 26): exige sesión; player_name lo pone el servidor.
-app.use('/api/scores', express.json(), createScoresRouter({ sessionClient }));
+app.use('/api/scores', express.json(), createScoresRouter({ sessionClient, getDb }));
 
 // Contacto (SPEC 26): Resend con honeypot y validación de lib/contact.ts.
 app.use(
@@ -143,7 +144,7 @@ app.use(
 app.use('/auth', createAuthNavigationRouter({ sessionClient, siteUrl }));
 
 // Sesión: refresca cookies, deja res.locals.user y protege /perfil (302 a /login).
-app.use(createSessionMiddleware(sessionClient));
+app.use(createSessionMiddleware(sessionClient, getDb));
 
 /**
  * Handle all other requests by rendering the Angular application. El jugador resuelto va

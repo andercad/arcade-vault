@@ -13,6 +13,7 @@ import {
   signUpError,
   updatePasswordError,
 } from '@/lib/auth-errors';
+import type { DbFactory } from './db';
 import { resolveSessionUser } from './session';
 import type { DbClient } from './supabase';
 
@@ -24,6 +25,8 @@ export interface AuthDeps {
   authClient: (req: Request, res: Response) => DbClient;
   /** Clave secreta sin sesión: solo `email_for_username`. */
   adminClient: () => DbClient;
+  /** Cliente de Neon (perfiles). */
+  getDb: DbFactory;
   /** Origen público fijo (`SITE_URL`); nunca se deriva de `Origin`/`Host`. */
   siteUrl: string;
 }
@@ -75,7 +78,7 @@ export function createAuthRouter(deps: AuthDeps): Router {
     res.setHeader('Cache-Control', 'private, no-store');
     try {
       const supabase = deps.sessionClient(req, res);
-      res.json({ user: supabase ? await resolveSessionUser(supabase) : null });
+      res.json({ user: supabase ? await resolveSessionUser(supabase, deps.getDb) : null });
     } catch {
       fail(res, 500, 'read_failed');
     }

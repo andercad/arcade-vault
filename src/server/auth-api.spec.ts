@@ -2,6 +2,7 @@ import express from 'express';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createAuthRouter } from './auth-api';
+import type { Db } from './db';
 import type { DbClient } from './supabase';
 
 type Err = { code?: string } | null;
@@ -108,6 +109,9 @@ describe('createAuthRouter', () => {
     },
   } as unknown as DbClient;
 
+  /** Neon falso para `/me`: el perfil siempre existe como ANDER (SPEC 22, paso 4 lo amplía). */
+  const neonDb = (() => Promise.resolve([{ username: 'ANDER' }])) as unknown as Db;
+
   beforeAll(async () => {
     const app = express();
     app.use(
@@ -120,6 +124,7 @@ describe('createAuthRouter', () => {
           return authClient;
         },
         adminClient: () => adminClient,
+        getDb: () => neonDb,
         siteUrl: 'https://arcade.test',
       }),
     );
