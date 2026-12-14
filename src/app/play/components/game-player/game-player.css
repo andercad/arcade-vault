@@ -24,6 +24,13 @@
   color: var(--yellow);
 }
 
+.final-pending {
+  font-size: 11px;
+  color: var(--ink-dim);
+  margin-top: 8px;
+  letter-spacing: 0.12em;
+}
+
 .save-error {
   font-size: 10px;
   color: var(--magenta);

@@ -6,6 +6,7 @@ import type { GameSnapshot } from '@/lib/game-engine';
 import type { GameDefinition } from '@/lib/game-registry';
 import type { Game } from '@/lib/games';
 import type { SessionUser } from '@shared/models/session';
+import { PendingScoreStore } from '@shared/services/pending-score.store';
 import { ScoresService } from '@shared/services/scores.service';
 import { SessionService } from '@shared/services/session.service';
 import { GameCanvasComponent } from '../game-canvas/game-canvas';
@@ -13,6 +14,7 @@ import { GamePlayerComponent } from './game-player';
 
 const calls: string[] = [];
 const submitScore = vi.fn<(id: string, score: number) => Observable<void>>();
+const savePending = vi.fn();
 const session = { user: signal<SessionUser | null>(null), loading: signal(false) };
 const USER: SessionUser = { id: 'u1', name: 'ANDER', avatarUrl: null, hasPassword: true };
 
@@ -44,6 +46,7 @@ const game = (id: string): Game => ({ id, title: id.toUpperCase() }) as Game;
 describe('GamePlayerComponent', () => {
   beforeEach(() => {
     calls.length = 0;
+    savePending.mockReset();
     submitScore.mockReset().mockReturnValue(of(undefined));
     session.user.set(null);
     session.loading.set(false);
@@ -56,6 +59,7 @@ describe('GamePlayerComponent', () => {
         provideRouter([]),
         { provide: SessionService, useValue: session },
         { provide: ScoresService, useValue: { submitScore } },
+        { provide: PendingScoreStore, useValue: { save: savePending } },
       ],
     });
   });
@@ -252,6 +256,33 @@ describe('GamePlayerComponent', () => {
       expect(el.querySelector('.modal')!.textContent).toContain(
         'INICIA SESIÓN PARA GUARDAR TU PUNTUACIÓN',
       );
+    });
+
+    it('el invitado deja la puntuación pendiente y el modal lo explica', () => {
+      const { el, finish } = setup('snake');
+      finish(77);
+      expect(savePending).toHaveBeenCalledTimes(1);
+      expect(savePending).toHaveBeenCalledWith({ gameId: 'snake', gameTitle: 'SNAKE', score: 77 });
+      expect(el.querySelector('.modal')!.textContent).toContain(
+        'SE GUARDARÁ AL INICIAR SESIÓN EN ESTA PESTAÑA',
+      );
+    });
+
+    it('con sesión no crea pendiente ni muestra el texto', () => {
+      session.user.set(USER);
+      const { el, finish } = setup('snake');
+      finish(77);
+      expect(savePending).not.toHaveBeenCalled();
+      expect(el.querySelector('.modal')!.textContent).not.toContain('SE GUARDARÁ AL INICIAR');
+    });
+
+    it('una segunda partida de invitado vuelve a guardar (sustituye)', () => {
+      const { finish, click } = setup('snake');
+      finish(10);
+      click('JUGAR DE NUEVO');
+      finish(20);
+      expect(savePending).toHaveBeenCalledTimes(2);
+      expect(savePending).toHaveBeenLastCalledWith(expect.objectContaining({ score: 20 }));
     });
 
     it('JUGAR DE NUEVO y terminar otra vez guarda la nueva partida', () => {

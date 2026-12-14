@@ -10,7 +10,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { AuthService } from '@shared/services/auth.service';
 import { NavigationService } from '@shared/services/navigation.service';
+import { PendingScoreStore } from '@shared/services/pending-score.store';
 import { apiErrorMessage } from '@shared/utils/api-error';
+import { formatScore } from '@shared/utils/format';
 import { firstValueFrom } from 'rxjs';
 import { validatePassword, validateSignIn, validateSignUp } from '@/lib/auth-validation';
 import { ForgotPasswordComponent } from '../forgot-password/forgot-password';
@@ -49,6 +51,7 @@ export class AuthFormComponent {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly navigation = inject(NavigationService);
+  private readonly pendingScoreStore = inject(PendingScoreStore);
 
   // ========== Inputs ==========
   /** Error inicial (p. ej. fallo del callback OAuth). */
@@ -69,6 +72,9 @@ export class AuthFormComponent {
   protected readonly pending = signal(false);
   /** Correo por confirmar (muestra «Confirma tu correo»); `resend` reenvía el código al abrir. */
   protected readonly verifying = signal<{ email: string; resend: boolean } | null>(null);
+
+  /** Aviso de la puntuación del invitado que se guardará al entrar (SPEC 35), o `null`. */
+  protected readonly pendingScoreNotice = signal<string | null>(this.pendingScoreText());
 
   // ========== Event handlers ==========
   protected switchTab(next: Tab): void {
@@ -155,6 +161,13 @@ export class AuthFormComponent {
 
   // ========== Private ==========
   /** Campos que incumplen las reglas, comprobados de uno en uno con relleno válido. */
+  private pendingScoreText(): string | null {
+    const pending = this.pendingScoreStore.read();
+    if (!pending) return null;
+    const game = pending.gameTitle.toUpperCase();
+    return `TIENES ${formatScore(pending.score)} PTS EN ${game} PENDIENTES · SE GUARDARÁN AL ENTRAR`;
+  }
+
   private failingFields(signIn: boolean, user: string, email: string, pass: string): Field[] {
     const failing: Field[] = [];
     if (signIn) {

@@ -28,3 +28,14 @@
   color: var(--ink-faint);
   letter-spacing: 0.1em;
 }
+
+.pending-score-notice {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  background: #000;
+  border: 1px solid var(--yellow);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.6;
+  letter-spacing: 0.06em;
+}
