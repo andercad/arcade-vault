@@ -4,7 +4,7 @@ import { Observable, catchError, of, throwError } from 'rxjs';
 import type { Game } from '@/lib/games';
 import type { ScoreRow } from '@/lib/scores';
 
-/** Lectura de juegos y rankings a través del BFF (`/api/games*`); el navegador no habla con Supabase. */
+/** Lectura de juegos y rankings a través del BFF (`/api/games*`); el navegador no habla con Neon. */
 @Injectable({ providedIn: 'root' })
 export class GamesService {
   // ========== Dependencies ==========

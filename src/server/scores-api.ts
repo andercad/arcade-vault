@@ -2,12 +2,12 @@ import { Router, type Request, type Response } from 'express';
 import { GENERIC_ERROR } from '@/lib/auth-errors';
 import type { DbFactory } from './db';
 import { ensureProfile } from './profiles';
-import type { SessionClientFactory } from './session';
+import type { AuthProviderFactory } from './neon-auth';
 
 /** Dependencias del router de puntuaciones; el cliente se inyecta para poder probarlo. */
 export interface ScoresDeps {
-  /** Cliente con la sesión de las cookies de la petición: solo identifica al jugador. */
-  sessionClient: SessionClientFactory;
+  /** Neon Auth de la petición: solo identifica al jugador. */
+  authProvider: AuthProviderFactory;
   /** Cliente de Neon (`games`, `profiles`, `scores`). */
   getDb: DbFactory;
 }
@@ -22,7 +22,7 @@ function fail(res: Response, status: number, error: string): void {
 
 /**
  * `POST /api/scores { gameId, score }`: guarda la puntuación del jugador con sesión.
- * `user_id` sale de la sesión y `player_name` de `profiles.username` en Neon (se crea si
+ * `user_id` sale de la sesión de Neon Auth y `player_name` de `profiles.username` en Neon (se crea si
  * falta); si el cuerpo trae un nombre, se ignora. Respuestas: 201, 400
  * entrada inválida, 401 sin sesión, 404 juego inexistente, 500 fallo de lectura/escritura.
  */
@@ -35,12 +35,13 @@ export function createScoresRouter(deps: ScoresDeps): Router {
     const score = body['score'];
 
     try {
-      const supabase = deps.sessionClient(req, res);
-      if (!supabase) return fail(res, 500, GENERIC_ERROR);
+      const auth = deps.authProvider(req, res);
+      if (!auth) return fail(res, 500, GENERIC_ERROR);
 
-      const { data: auth } = await supabase.auth.getUser();
-      const userId = auth?.user?.id;
-      if (!userId) return fail(res, 401, 'Inicia sesión para guardar tu puntuación.');
+      const { data: user, error } = await auth.getSession();
+      if (error) return fail(res, 500, GENERIC_ERROR);
+      if (!user) return fail(res, 401, 'Inicia sesión para guardar tu puntuación.');
+      const userId = user.id;
 
       if (typeof gameId !== 'string' || !GAME_ID.test(gameId)) {
         return fail(res, 400, 'Juego no válido.');
@@ -55,11 +56,7 @@ export function createScoresRouter(deps: ScoresDeps): Router {
       const games = (await db`select id from games where id = ${gameId}`) as { id: string }[];
       if (games.length === 0) return fail(res, 404, 'El juego no existe.');
 
-      const user = auth?.user;
-      const username = await ensureProfile(db, userId, {
-        metadata: (user?.user_metadata ?? {}) as Record<string, unknown>,
-        email: user?.email,
-      });
+      const username = await ensureProfile(db, userId, { name: user.name, email: user.email });
       await db`
         insert into scores (game_id, user_id, player_name, score)
         values (${gameId}, ${userId}, ${username}, ${Math.min(score, MAX_SCORE)})`;

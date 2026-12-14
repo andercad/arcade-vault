@@ -22,7 +22,7 @@ Juegos de referencia disponibles:
 !`ls docs/references/started-games/ 2>/dev/null || echo "No existe docs/references/started-games/"`
 
 Migraciones existentes:
-!`ls docs/supabase/migrations/ 2>/dev/null || echo "No existe docs/supabase/migrations/"`
+!`ls docs/neon/migrations/ 2>/dev/null || echo "No existe docs/neon/migrations/"`
 
 Registro genérico de juegos (si dice NO EXISTE, la spec debe incluir su paso):
 !`ls src/lib/game-registry.ts 2>/dev/null || echo "NO EXISTE src/lib/game-registry.ts"`
@@ -44,7 +44,7 @@ Lee, en este orden:
 2. `docs/specs/05-asteroids.md` y `docs/specs/06-leaderboard-y-juegos.md` (patrón y convenciones de redacción).
 3. **Skill `/spec` (obligatorio, antes de redactar):** `.claude/skills/spec/SKILL.md` y `.claude/skills/spec/template.md`. Son la referencia de formato y método para crear specs en este repo: filosofía, fases, cabecera, estados válidos, secciones, anti-patrones de criterios y reglas globales del documento. Si no existen en `.claude/skills/spec/`, busca en `.agents/skills/spec/`; si tampoco, avisa al usuario y detente.
 4. `checklist.md` y `template.md` de este skill (mismo directorio). El `template.md` de `/add-game` **complementa** al de `/spec`: añade el contenido específico de un juego, nunca lo sustituye.
-5. Código vivo del patrón: `src/app/play/components/game-player/game-player.ts`, `src/app/play/components/game-canvas/game-canvas.ts`, `src/lib/game-registry.ts`, `src/lib/game-engine.ts`, `src/lib/asteroids/types.ts`, `src/lib/scores.ts`, `src/lib/games.ts`, `docs/supabase/migrations/0004_seed_asteroids.sql`.
+5. Código vivo del patrón: `src/app/play/components/game-player/game-player.ts`, `src/app/play/components/game-canvas/game-canvas.ts`, `src/lib/game-registry.ts`, `src/lib/game-engine.ts`, `src/lib/asteroids/types.ts`, `src/lib/scores.ts`, `src/lib/games.ts`, `docs/neon/migrations/0004_seed_asteroids.sql`.
 6. Specs posteriores a la 06 que existan en `docs/specs/` (pueden haber cambiado el patrón, p. ej. un registro genérico ya implementado). Si el código real contradice las specs 05/06, manda el código.
 
 ## Fase 2 — Origen del juego

@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { ResetPasswordFormComponent } from '../../components/reset-password-form/reset-password-form';
 
 /**
- * Ruta `/auth/reset-password` (renderizada en cliente). Lee `?code` del enlace de recuperación
- * y se lo pasa al formulario; no consume el código al cargar.
+ * Ruta `/auth/reset-password` (renderizada en cliente). Lee el `?email` opcional (lo añade
+ * «Recuperar contraseña» tras pedir el código) y se lo pasa al formulario para rellenarlo.
  */
 @Component({
   selector: 'app-reset-password-page',
@@ -13,6 +13,6 @@ import { ResetPasswordFormComponent } from '../../components/reset-password-form
 })
 export default class ResetPasswordPageComponent {
   // ========== Inputs ==========
-  /** Query param `?code=` (binding de la ruta). */
-  readonly code = input<string>();
+  /** Query param `?email=` (binding de la ruta). */
+  readonly email = input<string>();
 }

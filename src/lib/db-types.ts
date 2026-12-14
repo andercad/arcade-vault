@@ -29,7 +29,7 @@ export interface ScoreDbRow {
   created_at: Date | string;
 }
 
-/** Fila de `profiles` (`id` = id del usuario de Supabase Auth). */
+/** Fila de `profiles` (`id` = id del usuario de Neon Auth). */
 export interface ProfileRow {
   id: string;
   username: string;

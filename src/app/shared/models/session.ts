@@ -5,6 +5,6 @@ export interface SessionUser {
   name: string;
   /** Foto de la red social (solo `https`); `null` → iniciales. */
   avatarUrl: string | null;
-  /** `app_metadata.providers` incluye `email`. */
+  /** La cuenta tiene identidad de email y contraseña (`credential`). */
   hasPassword: boolean;
 }

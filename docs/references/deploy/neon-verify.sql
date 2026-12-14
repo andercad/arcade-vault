@@ -34,6 +34,12 @@ select k, v from (
 --   insert into public.scores (game_id, user_id, player_name, score)
 --     values ('nope', gen_random_uuid(), 'X', 1);                     -- FK / permission
 --   select count(*) from public.game_stats;                           -- OK
+--   SPEC 23 (neon_auth, solo lectura de columnas concretas):
+--   select id, email, image from neon_auth."user";                    -- OK
+--   select "userId", "providerId" from neon_auth.account;             -- OK
+--   select password from neon_auth.account;                           -- permission denied
+--   delete from neon_auth."user";                                     -- permission denied
+--   update neon_auth."user" set email = 'x';                          -- permission denied
 
 -- Línea base (dev, SPEC 22):
 -- count      games=5 profiles=<n> scores=<n>        (coincide con el volcado de Supabase prod)
@@ -44,3 +50,12 @@ select k, v from (
 -- grant-col  profiles.username UPDATE | scores.player_name UPDATE
 -- role       arcade_app super=false createdb=false createrole=false bypassrls=false
 -- table      game_stats rls=false kind=v | games, profiles, scores rls=false kind=r   (sin RLS)
+--
+-- Tras la SPEC 23 (migración 0003):
+-- select is_nullable from information_schema.columns
+--   where table_name = 'scores' and column_name = 'user_id';                          -- YES
+-- select count(*) from pg_constraint where conname = 'scores_user_id_fkey';           -- 0
+-- select count(*) from scores where user_id is null;                                  -- = scores heredadas
+-- select grantee, table_name, column_name, privilege_type
+--   from information_schema.column_privileges
+--   where grantee = 'arcade_app' and table_schema = 'neon_auth';                      -- SELECT de id, email, image, userId, providerId

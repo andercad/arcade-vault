@@ -2,41 +2,36 @@ import express from 'express';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createAuthNavigationRouter } from './auth-navigation';
-import type { DbClient } from './supabase';
-
-type Err = { code?: string; name?: string; message: string } | null;
+import type { AuthError, AuthProvider, AuthResult } from './neon-auth';
 
 describe('createAuthNavigationRouter', () => {
   let server: Server;
   let base: string;
-  let oauth: { data: { url: string | null }; error: Err };
-  let exchange: { error: Err };
-  let oauthArgs: unknown[];
-  let exchangeCodes: string[];
-  let sessionNull: boolean;
+  let start: AuthResult<{ url: string }>;
+  let complete: AuthResult<null>;
+  let providers: string[];
+  let verifiers: string[];
+  let noProvider: boolean;
   const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-  const client = {
-    auth: {
-      signInWithOAuth: (arg: unknown) => {
-        oauthArgs.push(arg);
-        return Promise.resolve(oauth);
-      },
-      exchangeCodeForSession: (code: string) => {
-        exchangeCodes.push(code);
-        return Promise.resolve(exchange);
-      },
+  const auth = {
+    socialSignInUrl: (provider: string) => {
+      providers.push(provider);
+      return Promise.resolve(start);
     },
-  } as unknown as DbClient;
+    completeSocialSignIn: (verifier: string) => {
+      verifiers.push(verifier);
+      return Promise.resolve(complete);
+    },
+  } as unknown as AuthProvider;
+
+  const fail: AuthError = { code: 'INVALID_OAUTH_STATE', status: 400 };
 
   beforeAll(async () => {
     const app = express();
     app.use(
       '/auth',
-      createAuthNavigationRouter({
-        sessionClient: () => (sessionNull ? null : client),
-        siteUrl: 'https://arcade.test',
-      }),
+      createAuthNavigationRouter({ authProvider: () => (noProvider ? null : auth) }),
     );
     server = await new Promise<Server>((resolve) => {
       const s = app.listen(0, () => resolve(s));
@@ -45,11 +40,11 @@ describe('createAuthNavigationRouter', () => {
   });
 
   beforeEach(() => {
-    oauth = { data: { url: 'https://accounts.google.test/auth?x=1' }, error: null };
-    exchange = { error: null };
-    oauthArgs = [];
-    exchangeCodes = [];
-    sessionNull = false;
+    start = { data: { url: 'https://neon.test/auth/sign-in/social/init?token=t' }, error: null };
+    complete = { data: null, error: null };
+    providers = [];
+    verifiers = [];
+    noProvider = false;
     logged.mockClear();
   });
 
@@ -61,72 +56,88 @@ describe('createAuthNavigationRouter', () => {
   };
 
   describe('GET /auth/oauth/:provider', () => {
-    it.each(['google', 'github'])('%s → 302 al proveedor con redirectTo de SITE_URL', async (p) => {
-      const res = await get(`/auth/oauth/${p}`);
-      expect(res).toEqual({ status: 302, location: 'https://accounts.google.test/auth?x=1' });
-      expect(oauthArgs).toEqual([
-        {
-          provider: p,
-          options: { redirectTo: 'https://arcade.test/auth/callback', skipBrowserRedirect: true },
-        },
-      ]);
+    it.each(['google', 'github'])('%s → 302 a la URL de Neon Auth', async (provider) => {
+      const res = await get(`/auth/oauth/${provider}`);
+      expect(res).toEqual({
+        status: 302,
+        location: 'https://neon.test/auth/sign-in/social/init?token=t',
+      });
+      expect(providers).toEqual([provider]);
     });
 
-    it('proveedor inválido → /login?error=oauth sin tocar Auth', async () => {
-      expect(await get('/auth/oauth/xx')).toEqual({ status: 302, location: '/login?error=oauth' });
-      expect(oauthArgs).toEqual([]);
+    it('proveedor no permitido → /login?error=oauth sin llamar a Neon Auth', async () => {
+      const res = await get('/auth/oauth/facebook');
+      expect(res).toEqual({ status: 302, location: '/login?error=oauth' });
+      expect(providers).toEqual([]);
     });
 
-    it('error del SDK o sin URL → /login?error=oauth', async () => {
-      oauth = { data: { url: null }, error: { message: 'x' } };
-      expect((await get('/auth/oauth/google')).location).toBe('/login?error=oauth');
-      oauth = { data: { url: null }, error: null };
-      expect((await get('/auth/oauth/google')).location).toBe('/login?error=oauth');
+    it('error de Neon Auth → /login?error=oauth', async () => {
+      start = { data: null, error: { code: 'PROVIDER_NOT_SUPPORTED', status: 400 } };
+      expect(await get('/auth/oauth/github')).toEqual({
+        status: 302,
+        location: '/login?error=oauth',
+      });
+      expect(logged).toHaveBeenCalled();
     });
 
-    it('sin configuración → /login?error=oauth', async () => {
-      sessionNull = true;
-      expect((await get('/auth/oauth/google')).location).toBe('/login?error=oauth');
+    it('sin configuración de auth → /login?error=oauth', async () => {
+      noProvider = true;
+      expect(await get('/auth/oauth/google')).toEqual({
+        status: 302,
+        location: '/login?error=oauth',
+      });
+    });
+
+    it('excepción inesperada → /login?error=oauth', async () => {
+      start = undefined as unknown as AuthResult<{ url: string }>;
+      expect(await get('/auth/oauth/google')).toEqual({
+        status: 302,
+        location: '/login?error=oauth',
+      });
     });
   });
 
   describe('GET /auth/callback', () => {
-    it('sin code → /login?error=oauth sin canjear', async () => {
+    it('verificador válido → sesión y 302 a /', async () => {
+      const res = await get('/auth/callback?neon_auth_session_verifier=abc123');
+      expect(res).toEqual({ status: 302, location: '/' });
+      expect(verifiers).toEqual(['abc123']);
+    });
+
+    it('sin verificador → /login?error=oauth', async () => {
       expect(await get('/auth/callback')).toEqual({ status: 302, location: '/login?error=oauth' });
-      expect(exchangeCodes).toEqual([]);
+      expect(verifiers).toEqual([]);
     });
 
-    it('con ?error → /login?error=oauth aunque haya code', async () => {
-      expect((await get('/auth/callback?code=abc&error=access_denied')).location).toBe(
-        '/login?error=oauth',
-      );
-      expect(exchangeCodes).toEqual([]);
+    it('error del proveedor (?error=) → /login?error=oauth', async () => {
+      const res = await get('/auth/callback?error=oauth');
+      expect(res).toEqual({ status: 302, location: '/login?error=oauth' });
+      expect(verifiers).toEqual([]);
     });
 
-    it('éxito → /', async () => {
-      expect(await get('/auth/callback?code=abc')).toEqual({ status: 302, location: '/' });
-      expect(exchangeCodes).toEqual(['abc']);
+    it('verificador con error=… presente no se canjea', async () => {
+      const res = await get('/auth/callback?neon_auth_session_verifier=abc&error=access_denied');
+      expect(res.location).toBe('/login?error=oauth');
+      expect(verifiers).toEqual([]);
     });
 
-    it('sin verificador PKCE (por error.code) → /login?confirmed=1', async () => {
-      exchange = { error: { code: 'pkce_code_verifier_not_found', message: 'x' } };
-      expect((await get('/auth/callback?code=abc')).location).toBe('/login?confirmed=1');
-    });
-
-    it('sin verificador PKCE (por error.name) → /login?confirmed=1', async () => {
-      exchange = { error: { name: 'AuthPKCECodeVerifierMissingError', message: 'x' } };
-      expect((await get('/auth/callback?code=abc')).location).toBe('/login?confirmed=1');
-    });
-
-    it('otro fallo → /login?error=oauth y se registra', async () => {
-      exchange = { error: { code: 'flow_state_expired', message: 'x' } };
-      expect((await get('/auth/callback?code=abc')).location).toBe('/login?error=oauth');
+    it('canje fallido (sin reto o verificador caducado) → /login?error=oauth', async () => {
+      complete = { data: null, error: fail };
+      const res = await get('/auth/callback?neon_auth_session_verifier=abc');
+      expect(res).toEqual({ status: 302, location: '/login?error=oauth' });
       expect(logged).toHaveBeenCalled();
     });
 
-    it('sin configuración → /login?error=oauth', async () => {
-      sessionNull = true;
-      expect((await get('/auth/callback?code=abc')).location).toBe('/login?error=oauth');
+    it('sin configuración de auth → /login?error=oauth', async () => {
+      noProvider = true;
+      const res = await get('/auth/callback?neon_auth_session_verifier=abc');
+      expect(res.location).toBe('/login?error=oauth');
+    });
+
+    it('excepción inesperada → /login?error=oauth', async () => {
+      complete = undefined as unknown as AuthResult<null>;
+      const res = await get('/auth/callback?neon_auth_session_verifier=abc');
+      expect(res.location).toBe('/login?error=oauth');
     });
   });
 });

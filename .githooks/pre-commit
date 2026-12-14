@@ -1,0 +1,25 @@
+#!/bin/sh
+# Pone el emoji de color al Estado de la cabecera de los .md commiteados (cualquier ruta) que lo tengan.
+# Estados y emojis: fuente única en .claude/rules/spec-plan-format.md (mantener el case de abajo igual).
+# Solo usa sh y sed (incluidos en Git for Windows). Se activa con:
+#   git config core.hooksPath .githooks   (una vez por clon)
+
+# Genérico: cualquier .md staged; solo se toca si las 10 primeras líneas tienen "> **Estado:** <palabra conocida>"
+git diff --cached --name-only --diff-filter=AM -- '*.md' |
+while IFS= read -r f; do
+	# Palabra del estado, sin emoji previo ni retorno de carro
+	palabra=$(sed -n -E '1,10{s/\r$//;s/^> \*\*Estado:\*\* *(🟡|🔵|🟢|✅|⚪)? *//p}' "$f" | head -n 1)
+
+	case "$palabra" in
+		"Borrador")     emoji="🟡" ;;
+		"En revisión")  emoji="🔵" ;;
+		"Aprobado")     emoji="🟢" ;;
+		"Implementado") emoji="✅" ;;
+		"Obsoleto")     emoji="⚪" ;;
+		*) continue ;;
+	esac
+
+	sed -i -E "1,10s/^> \*\*Estado:\*\*.*$palabra/> **Estado:** $emoji $palabra/" "$f"
+	git add "$f"
+done
+exit 0

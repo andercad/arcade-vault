@@ -57,14 +57,6 @@ module.exports = defineConfig([
     rules: { '@typescript-eslint/no-empty-function': 'off', 'jsdoc/require-jsdoc': 'off' },
   },
   {
-    // Tipos generados por Supabase: no se editan a mano.
-    files: ['src/lib/supabase/database.types.ts'],
-    rules: {
-      '@typescript-eslint/consistent-type-definitions': 'off',
-      '@typescript-eslint/consistent-indexed-object-style': 'off',
-    },
-  },
-  {
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
     rules: {},
