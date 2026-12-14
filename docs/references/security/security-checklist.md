@@ -1,31 +1,43 @@
 ## Checklist de seguridad básico
 
-  - [x] RLS: Row Level Security habilitado en todas las tablas: `game_stats`, `games`, `profiles` y `scores` (SPEC 17: `game_stats` es vista con `security_invoker`, aplica el RLS de `games`/`scores`; migración `0012`)
-  - [x] Minimum password length — mínimo 8 caracteres (SPEC 17: + minúscula, mayúscula, dígito y símbolo)
-  - [ ] Leaked password protection — (el warning 4) — **no disponible en plan Free** (requiere Pro); aviso aceptado
-  - [x] Max signup rate — limitar signups por IP (anti-bot) (SPEC 17: 10 por 5 min por IP + `sb-forwarded-for`)
-  - [x] Headers de seguridad (SPEC 17; desde la SPEC 26/29 los pone `src/server.ts` y `vercel.json`)
-  - [x] Insert en `scores` solo con sesión (SPEC 18, migración `0013`): policy `scores insert usuario` (`to authenticated`, `user_id = (select auth.uid())`), `user_id not null`, FK `on delete cascade`; `anon` no puede insertar
-  - [x] Cambio de contraseña con re-autenticación (SPEC 19): `changePassword` exige la contraseña actual (verificada en servidor con `signInWithPassword`, cuenta en el rate limit por IP), usuario de la sesión, `signOut({ scope: "others" })` tras el cambio
-  - [ ] Límite de intentos con contraseña errónea — **aceptado (SPEC 19)**: Supabase Auth no devuelve 429 en `/token` (password) aunque el panel tenga 10/5 min (dev: 44 fallos en 1 min, 0 × 429). Afecta a login y cambio de contraseña; mejora futura: límite propio
-  - [x] Borrado de cuenta (SPEC 19): `auth.admin.deleteUser` solo en Server Action (`src/server/profile-api.ts`), id de `getUser()` (nunca del cliente), confirmación por username; el cascade limpia `profiles` y `scores`
+Desde la SPEC 23 la identidad es **Neon Auth** (Better Auth gestionado) detrás del BFF Express y los datos viven en **Neon**. Supabase se retiró: los controles de RLS, policies, `SECURITY DEFINER` y advisors de Supabase ya no aplican (quedan en las SPEC 16-20 como histórico).
 
-  - [x] IP del jugador de cabecera fiable (SPEC 20): `clientIp()` usa `x-vercel-forwarded-for`, `x-real-ip` o la **última** entrada de `x-forwarded-for` (la primera es falsificable); sin ninguna no se envía `sb-forwarded-for`
-  - [x] Origen fijo del enlace de confirmación (SPEC 20): `siteOrigin()` usa `SITE_URL` (obligatoria en prod; en dev `http://localhost:4200`), nunca `Origin`/`Host`
-  - [x] PKCE por código de error (SPEC 20): el callback detecta `pkce_code_verifier_not_found` / `AuthPKCECodeVerifierMissingError`, no el texto del mensaje
-  - [x] Clave secreta solo para `auth.*` (SPEC 20): `npm run check:secret-client` falla si el cliente de `createAuthActionClient` usa `.from(`/`.rpc(` en `src/server`
-  - [ ] Enumeración de cuentas en `signUp` ("Ese usuario ya existe", "Ese correo ya está registrado") — **riesgo aceptado (SPEC 20)**: UX clara, sin datos sensibles; `signIn` no enumera. Mejora futura: mensajes genéricos
+### Datos (Neon, SPEC 22 y 23)
 
-  - [x] Datos en Neon (SPEC 22): sin RLS; la frontera es el BFF (usuario = sesión de `getUser()`, `game_id` validado, username propio) + rol de BD `arcade_app` con permisos mínimos (`docs/neon/migrations/0002_rol_app.sql`: no borra `games` ni modifica `scores.score`); `DATABASE_URL` solo en servidor y vigilada por `npm run check:secret-client`; verificación en `docs/references/deploy/neon-verify.sql`. Los puntos de RLS/policies de arriba aplican solo al histórico de Supabase (se retira en la SPEC 23)
-  - [x] App Angular (SPEC 26): sesión en cookies `httpOnly` + `SameSite=Lax` (`Secure` en prod) gestionadas por `@supabase/ssr` en el BFF; el navegador nunca habla con Supabase
-  - [x] CSRF (SPEC 26): `POST`/`PATCH`/`DELETE` de `/api/*` exigen `Origin` = `SITE_URL` (403) y `Content-Type: application/json` (415)
-  - [x] `SITE_URL` fija (SPEC 26) para `emailRedirectTo`, OAuth y `Origin` permitido; obligatoria en producción (el servidor no arranca sin ella)
-  - [x] Clave secreta en Angular (SPEC 26): `src/server/supabase.ts`; `authClient` solo `auth.*`, `adminClient` solo `auth.admin.getUserById` y `auth.admin.deleteUser` (SPEC 22: sin `rpc`); `npm run check:secret-client` cubre `src/server` y que `SUPABASE_SECRET_KEY`/`RESEND_API_KEY` no estén en `dist/arcade-vault/browser`
-  - [x] `player_name` de `POST /api/scores` lo pone el servidor desde `profiles` (el cliente no lo envía); `user_id` de la sesión; `score` recortado a 1.000.000
-  - [x] Perfil en Angular (SPEC 26): id siempre de `getUser()`; borrado con confirmación por username; contraseña con re-autenticación y `signOut({ scope: "others" })`
-  - [ ] Límite de envíos del contacto y de intentos de login , CSP y HSTS — **fuera de alcance (SPEC 26)**: spec de seguridad futura
+- [x] Sin RLS ni triggers: la frontera de seguridad es el BFF (usuario = sesión, `game_id` validado, username propio; nunca ids del cuerpo) + el rol `arcade_app` con permisos mínimos (`docs/neon/migrations/0002_rol_app.sql`: no borra `games` ni modifica `scores.score`; `update` solo de `scores.player_name` y `profiles.username`)
+- [x] `arcade_app` sobre `neon_auth` (SPEC 23, `0003_auth_neon.sql`): solo `select` de `"user"(id, email, image)` y `account("userId", "providerId")`; sin `password`, sin escritura
+- [x] `DATABASE_URL` (cadena _pooled_ de `arcade_app`) solo en servidor; vigilada por `npm run check:secret-client`
+- [x] `scores.user_id` nullable y sin FK (`0003`): las puntuaciones heredadas quedan con `user_id` NULL; las nuevas llevan el `user_id` de la sesión
+- [x] Verificación en `docs/references/deploy/neon-verify.sql`
 
-  Ej:
+### Autenticación (Neon Auth, SPEC 23)
+
+- [x] Contraseña ≥8 con minúscula, mayúscula, dígito y símbolo: Neon Auth solo exige longitud, así que `validatePassword` se aplica en el BFF (registro, recuperación y cambio de contraseña)
+- [x] Verificación de email obligatoria por código (`otp`, 6 dígitos, 10 min); sin sesión hasta verificar
+- [x] Recuperación de contraseña por código (`email-otp/reset-password`); `revoke_sessions_on_password_reset` activo; `forgot-password` responde igual exista o no la cuenta
+- [x] Login por usuario o email sin enumerar: usuario inexistente y contraseña errónea dan el mismo mensaje
+- [x] Cambio de contraseña con re-autenticación (SPEC 19/23): exige la actual (`change-password` de Neon Auth), solo identidad email, `revokeOtherSessions: true`
+- [x] Borrado de cuenta (SPEC 19/23): id de la sesión (nunca del cliente), confirmación por username; borra `scores` y `profiles` en Neon primero y después el usuario por la API de plataforma de Neon (`NEON_API_KEY`); idempotente
+- [x] `NEON_API_KEY` solo en servidor y de ámbito mínimo; vigilada por `npm run check:secret-client`
+- [x] Cookies de sesión del BFF (`av_session`, `av_oauth`): `httpOnly`, `SameSite=Lax`, `Secure` en producción; el token de Better Auth no llega al JS del navegador; el navegador nunca habla con Neon Auth
+- [x] Cookies upstream de Neon (`Set-Cookie` múltiples) leídas con `getSetCookie()`, nunca `headers.get('set-cookie')`
+- [x] OAuth (Google/GitHub, apps propias): reto en `av_oauth` de un solo uso, destinos fijos (`/`, `/login?error=oauth`), sin open redirect
+- [x] IP del jugador de cabecera fiable (SPEC 20): `clientIp()` usa `x-vercel-forwarded-for`, `x-real-ip` o la **última** entrada de `x-forwarded-for` (la primera es falsificable); se reenvía a Neon Auth como `X-Forwarded-For`
+- [x] Origen fijo (SPEC 20): `SITE_URL` (obligatoria en prod; en dev `http://localhost:4200`), nunca `Origin`/`Host`; es el `Origin` que el BFF envía a Neon Auth y debe estar en sus orígenes de confianza (`trusted_origins`) en prod
+- [ ] Enumeración de cuentas en `sign-up` ("Ese usuario ya existe", "Ese correo ya está registrado") — **riesgo aceptado (SPEC 20)**: UX clara, sin datos sensibles; `sign-in` y `forgot-password` no enumeran. Mejora futura: mensajes genéricos
+- [ ] Límite propio de intentos de login, de reenvío de código y del contacto, CAPTCHA — **fuera de alcance (SPEC 19/23/26)**: se depende de los límites de Neon Auth (`TOO_MANY_ATTEMPTS` → 429)
+
+### App Angular y BFF (SPEC 17, 18, 26)
+
+- [x] Headers de seguridad (SPEC 17): los ponen `src/server.ts` y `vercel.json` (`X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`); `x-powered-by` desactivado
+- [x] CSRF (SPEC 26): `POST`/`PATCH`/`DELETE` de `/api/*` exigen `Origin` = `SITE_URL` (403) y `Content-Type: application/json` (415)
+- [x] Insert en `scores` solo con sesión (SPEC 18): `POST /api/scores` da 401 sin sesión; `player_name` lo pone el servidor desde `profiles`; `user_id` de la sesión; `score` recortado a 1.000.000
+- [x] Perfil: id siempre de la sesión; borrado con confirmación por username; username `^[A-Z0-9_]{3,10}$` único
+- [x] Secretos fuera del bundle: `npm run check:secret-client` falla si `dist/arcade-vault/browser` contiene `NEON_API_KEY`, `RESEND_API_KEY` o `DATABASE_URL`
+- [x] `/perfil` sin sesión → 302 a `/login` (`PROTECTED_ROUTES` en `src/server/session.ts`)
+- [ ] CSP y HSTS — **fuera de alcance (SPEC 26)**: spec de seguridad futura
+
+Ej:
 
 ```ts
 const securityHeaders = [
@@ -37,11 +49,8 @@ const securityHeaders = [
 // En vercel.json (estáticos) y en src/server.ts (SSR y API)
 ```
 
-## Por el lado de Supabase:
+### Comprobaciones manuales (paneles de Neon y Vercel)
 
-| name                                               | title                                                 | level | facing   | categories   | description                                                                                                                                                                                                                                                                              | detail                                                                                                                                                                                                                               | remediation                                                                                                            | metadata                                                                                                                                                                                                                          | cache_key                                                                  |
-| -------------------------------------------------- | ----------------------------------------------------- | ----- | -------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| rls_policy_always_true                             | RLS Policy Always True                                | WARN  | EXTERNAL | ["SECURITY"] | Detects RLS policies that use overly permissive expressions like \`USING (true)\` or \`WITH CHECK (true)\` for UPDATE, DELETE, or INSERT operations. SELECT policies with \`USING (true)\` are intentionally excluded as this pattern is often used deliberately for public read access. | Table `public.scores` has an RLS policy `public_insert_scores` for `INSERT` that allows unrestricted access (WITH CHECK clause is always true). This effectively bypasses row-level security for anon, authenticated.                | https://supabase.com/docs/guides/database/database-linter?lint=0024_permissive_rls_policy                              | {"name":"scores","qual":null,"type":"table","roles":["anon","authenticated"],"schema":"public","command":"INSERT","with_check":"true","policy_name":"public_insert_scores","permissive_using":false,"permissive_with_check":true} | rls_policy_always_true_public_scores_public_insert_scores                  |
-| anon_security_definer_function_executable          | Public Can Execute SECURITY DEFINER Function          | WARN  | EXTERNAL | ["SECURITY"] | Detects `SECURITY DEFINER` functions that are callable without signing in. Revoke `EXECUTE`, switch the function to `SECURITY INVOKER`, or move it out of your exposed API schema if it is not meant to be public.                                                                       | Function `public.rls_auto_enable()` can be executed by the `anon` role as a `SECURITY DEFINER` function via `/rest/v1/rpc/rls_auto_enable`. Revoke `EXECUTE` or switch it to `SECURITY INVOKER` if that is not intentional.          | https://supabase.com/docs/guides/database/database-linter?lint=0028_anon_security_definer_function_executable          | {"name":"rls_auto_enable","schema":"public","language":"plpgsql","arguments":"","security_definer":true}                                                                                                                          | anon*security_definer_function_executable_public_rls_auto_enable*          |
-| authenticated_security_definer_function_executable | Signed-In Users Can Execute SECURITY DEFINER Function | WARN  | EXTERNAL | ["SECURITY"] | Detects `SECURITY DEFINER` functions that are callable by signed-in users. Revoke `EXECUTE`, switch the function to `SECURITY INVOKER`, or move it out of your exposed API schema if signed-in users should not call it.                                                                 | Function `public.rls_auto_enable()` can be executed by the `authenticated` role as a `SECURITY DEFINER` function via `/rest/v1/rpc/rls_auto_enable`. Revoke `EXECUTE` or switch it to `SECURITY INVOKER` if that is not intentional. | https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable | {"name":"rls_auto_enable","schema":"public","language":"plpgsql","arguments":"","security_definer":true}                                                                                                                          | authenticated*security_definer_function_executable_public_rls_auto_enable* |
-| auth_leaked_password_protection                    | Leaked Password Protection Disabled                   | WARN  | EXTERNAL | ["SECURITY"] | Leaked password protection is currently disabled.                                                                                                                                                                                                                                        | Supabase Auth prevents the use of compromised passwords by checking against HaveIBeenPwned.org. Enable this feature to enhance security.                                                                                             | https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection               | {"type":"auth","entity":"Auth"}                                                                                                                                                                                                   | auth_leaked_password_protection
+- [ ] Neon Auth de cada rama: verificación de email por `otp`, `trusted_origins` con `SITE_URL` en prod, proveedores Google y GitHub `standard` con sus callbacks, `revoke_sessions_on_password_reset`
+- [ ] Vercel (Production): `DATABASE_URL`, `NEON_API_KEY` y `RESEND_API_KEY` como _Sensitive_; `SITE_URL` sin `/` final; `NEON_AUTH_BASE_URL`, `NEON_PROJECT_ID` y `NEON_BRANCH_ID` de la rama `production`
+- [ ] `NEON_API_KEY` de prod con ámbito mínimo (solo el proyecto)

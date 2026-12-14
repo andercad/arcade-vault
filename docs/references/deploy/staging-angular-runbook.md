@@ -1,5 +1,7 @@
 # Runbook: staging Angular en Vercel (SPEC 27)
 
+> **Histórico (SPEC 23).** Los pasos y variables de Supabase de este archivo son de antes de la SPEC 23, que pasó la autenticación a Neon Auth y retiró Supabase; el procedimiento vigente está en `prod-runbook.md`.
+>
 > **Histórico.** El staging se retiró en la SPEC 28: el proyecto de Vercel de Angular pasó a producción contra Supabase prod, sin `noindex`. El procedimiento vigente está en `prod-runbook.md`. Este archivo se conserva como referencia de la configuración del proyecto (apartado 1) y de las comprobaciones.
 
 Claude **no** tiene acceso a Vercel. Todo lo haces tú en los paneles. Staging usa Supabase **dev** y convive con Next, que sigue en producción (su proyecto de Vercel no se toca).

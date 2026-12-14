@@ -1,6 +1,8 @@
 # Auditorías de seguridad — Estado
 
-> Mantenido por el agente `security-auditor`. Solo lectura sobre BD y código. Referencias: `docs/specs/16-autenticacion.md`, `docs/specs/17-medidas-seguridad.md`, `docs/references/security/security-checklist.md`.
+> Mantenido por el agente `security-auditor`. Solo lectura sobre BD y código. Referencias: `docs/specs/22-datos-a-neon.md`, `docs/specs/23-auth-a-neon-auth.md`, `docs/references/security/security-checklist.md`.
+
+> **SPEC 23:** Supabase se retiró (Auth pasó a Neon Auth). Las filas de abajo anteriores al 2026-12-14 que citan Supabase (RLS, policies, advisors, `supabase.ts`, paneles) son **históricas** y no se vuelven a auditar. La próxima auditoría rehace los checks de BD y Auth contra Neon y Neon Auth (ver `.claude/agents/security-auditor.md`).
 
 ## Estado por check
 
@@ -70,6 +72,32 @@
 | App   | PROD: cookies `Secure` reales                              | 🟡     | código `secure: env.secureCookies` (`supabase.ts:52`); `Set-Cookie` real no verificado (requiere login, prohibido)  | 2026-12-09 17:44 |
 | BD    | PROD: advisors, RLS, policies, funciones (`verify-prod.sql`) | n/a  | no verificado: MCP solo dev; lo verifica el usuario con `docs/references/deploy/verify-prod.sql`                         | 2026-12-09 17:44 |
 | Panel | PROD: `SITE_URL`, Redirect URLs prod, IP forwarding, Confirm email, rate limit, Google/GitHub | manual | confirmar en Vercel y panel Supabase de prod | 2026-12-09 17:44 |
+| BD    | SPEC 23: rol `arcade_app` sin privilegios de sistema         | ✅     | `super/createdb/createrole/bypassrls=false`; `CREATE` en `neon_auth`=false, `USAGE`=true | 2026-12-14 16:09 |
+| BD    | SPEC 22: grants `public` (develop)                           | ✅     | `games` SELECT; `game_stats` SELECT; `profiles` SELECT/INSERT/DELETE; `scores` SELECT/INSERT/DELETE; UPDATE solo `profiles.username` y `scores.player_name`; sin DELETE/INSERT en `games`; `score` UPDATE=false | 2026-12-14 16:09 |
+| BD    | SPEC 23: grants `neon_auth`                                  | ✅     | solo SELECT de `user(id,email,image)` y `account(userId,providerId)`; `account.password`/`accessToken` false; sin UPDATE/DELETE en `user`, sin INSERT en `account`, sin acceso a `session`/`verification` (`has_*_privilege`) | 2026-12-14 16:09 |
+| BD    | Pruebas de denegación (delete games, update score, select password) | 🟡 | `begin…rollback` no ejecutable (1 sentencia por llamada, sin `run_sql_transaction`); sustituido por `has_table/column_privilege` (todas false como se espera), sin escribir | 2026-12-14 16:09 |
+| BD    | `scores.user_id` nullable, sin FK a auth; `profiles` sin FK  | ✅     | `is_nullable=YES`; `scores_user_id_fkey`=0; FK en `public` solo `scores_game_id_fkey`; `profiles` sin FK. Datos dev: scores=0 (0 heredadas, 0 nuevas), profiles=1, games=5 | 2026-12-14 16:09 |
+| BD    | Sin RLS ni triggers/policies/event triggers (decisión SPEC 22) | ✅   | 4 relaciones `public` con `rls=false`; triggers=0, policies=0, event triggers=0; sin tablas nuevas | 2026-12-14 16:09 |
+| BD    | Deriva migraciones (0001-0003 ↔ esquema)                     | ✅     | esquema coincide con `0001`-`0003` (3 archivos; grants y nullability de 0003 presentes) | 2026-12-14 16:09 |
+| Auth  | Neon Auth develop: verificación email otp, revoke sessions   | ✅     | `verify_email_on_sign_up`, `require_email_verification`, método `otp`, `revoke_sessions_on_password_reset=true`; `magic_link`/`phone_number` desactivados | 2026-12-14 16:09 |
+| Auth  | Proveedores OAuth Google/GitHub `standard`                   | ✅     | ambos `type: standard` con client_id propio; secretos no devueltos por la API | 2026-12-14 16:09 |
+| Auth  | `trusted_origins` develop                                    | 🟡     | solo `http://localhost:4200/` (con `/` final, `allow_localhost=true`); correcto para dev; prod `manual` | 2026-12-14 16:09 |
+| Auth  | Plugin `organization` habilitado                             | 🟡     | config: enabled (límites 10/100); sin uso en `src/` (0 coincidencias). Superficie innecesaria, ver hallazgo Bajo | 2026-12-14 16:09 |
+| Auth  | Remitente de correo                                          | manual | `email_provider` = shared (`auth@mail.myneon.app`, "Neon Auth"); confirmar remitente/plantilla en prod | 2026-12-14 16:09 |
+| App   | `.env*` fuera de git; secretos fuera de `src/app`, `src/lib`, build | ✅ | `git ls-files` solo `.env.example` (sin valores secretos); 0 coincidencias de `NEON_API_KEY`/`RESEND_API_KEY`/`DATABASE_URL` en `src/app`/`src/lib` ni en `dist/arcade-vault/browser`; `npm run check:secret-client` OK | 2026-12-14 16:09 |
+| App   | `NEON_API_KEY` solo en `neon-auth.ts`; sin Supabase          | ✅     | uso en `src/server/neon-auth.ts:239` (DELETE usuario) + lectura de env en `src/server.ts:58`; 0 referencias a `supabase`/`@supabase` en `src` | 2026-12-14 16:09 |
+| App   | Sesión `av_session`/`av_oauth`                               | ✅     | `httpOnly; SameSite=Lax; Path=/`, `Secure` si `secureCookies`=NODE_ENV production (`neon-auth.ts:371-382`, `server.ts:64`); `getSetCookie()` (l.354); token validado con `TOKEN_PATTERN`; reto OAuth borrado antes de canjear (l.284); navegador sin acceso a Neon Auth. `Secure` real en prod no verificado | 2026-12-14 16:09 |
+| App   | CSRF y `SITE_URL`                                            | ✅     | `csrf.ts:12-19`; `server.ts:48-52` falla en prod sin `SITE_URL`; `Origin` a Neon Auth = `siteUrl` (`neon-auth.ts:317`). curl: Origin ajeno → 403, text/plain → 415 | 2026-12-14 16:09 |
+| App   | `clientIp`                                                   | 🟡     | `client-ip.ts:8-20` última entrada de XFF, no la primera; reenviada como `X-Forwarded-For`; fiable solo tras proxy (hallazgo Bajo previo) | 2026-12-14 16:09 |
+| App   | Cabeceras y `x-powered-by` (dev :4200)                       | ✅     | `/`, `/api/games`, `/perfil` con los 3 headers; sin `x-powered-by`; `vercel.json:10-19` y `server.ts:34-43`. Estático (`/games/snake/fruits.png`) sin headers en dev (lo sirve el dev server; en prod cubre `vercel.json`) | 2026-12-14 16:09 |
+| App   | `/perfil` protegido                                          | ✅     | `PROTECTED_ROUTES=['/perfil']` (`session.ts:8`); `curl -I /perfil` sin cookie → 302 `/login` | 2026-12-14 16:09 |
+| App   | `auth-api.ts`                                                | ✅     | `validateSignUp`/`validatePassword` antes de sign-up y recovery (l.114, 239); usuario inexistente → `INVALID_CREDENTIALS` (l.150); `forgot-password` 204 uniforme; 429 → `RATE_LIMIT_ERROR`; `verify-email`/`resend-code` sin enumerar | 2026-12-14 16:09 |
+| App   | `profile-api.ts` (SPEC 19/23)                                | ✅     | id de `getSession()` (l.147), nunca del cuerpo; password exige actual, `hasPasswordFor`, `revokeOtherSessions:true` (`neon-auth.ts:227`); DELETE compara username (l.155), borra Neon primero (l.160), después plataforma (l.164), idempotente (404 ok) | 2026-12-14 16:09 |
+| App   | `scores-api.ts`                                              | ✅     | `user_id` de sesión, `player_name` de `ensureProfile`, `MAX_SCORE` 1e6, 401 sin sesión (curl con Origin válido → 401) | 2026-12-14 16:09 |
+| App   | OAuth callback sin open redirect; sin XSS sinks; sin `console.log` de datos | ✅ | destinos fijos `/` y `/login?error=oauth` (`auth-navigation.ts`); callback sin verificador PKCE → `/login?error=oauth`; 0 `innerHTML`/`bypassSecurityTrust*`; único `console.log` = arranque del servidor (`server.ts:142`); honeypot `website` en `contact-api.ts:57` | 2026-12-14 16:09 |
+| App   | `npm audit --omit=dev`                                       | ✅     | 1 moderada (`css-what` vía `@angular/build`→`beasties`, build-time); 0 high/critical | 2026-12-14 16:09 |
+| App   | `/api/auth/me` sin sesión                                    | ✅     | `{"user":null}` | 2026-12-14 16:09 |
+| Panel | Trusted origins prod (`SITE_URL`), callbacks Google/GitHub, remitente/plantilla correos, `DATABASE_URL`/`NEON_*`/`SITE_URL` Sensitive en Vercel, alcance de `NEON_API_KEY` | manual | no verificable por MCP (dev solo) | 2026-12-14 16:09 |
 
 Leyenda: `✅` correcto · `❌` hallazgo · `🟡` aceptado/parcial · `manual` confirmar en panel · `n/a` no aplica
 
@@ -85,10 +113,14 @@ Leyenda: `✅` correcto · `❌` hallazgo · `🟡` aceptado/parcial · `manual`
 | 2026-11-26 (re-verificación) | Cerrado hallazgo JSON mal formado: `apiErrorHandler` ya montado; `curl` con `{bad` → 400 JSON sin traza. `clientIp` sigue abierto (corrección en SPEC 27) | 1 Bajo (`clientIp`, SPEC 27) |
 | 2026-11-27 14:11 | SPEC 27 paso 4, staging Angular en Vercel (URL pública): headers + noindex sin duplicados, sin x-powered-by, `/perfil` 302, CSRF 403/415, sin secretos en el JS servido, `check:secret-client` y audit OK; BD sin cambios ni regresiones; Next no verificado | 1 Bajo previo (`clientIp`, sin cambios) |
 | 2026-12-09 17:44 | SPEC 28, prod Angular (solo curl invitado + código): headers, sin x-powered-by/x-robots-tag, `/perfil` 302, CSRF 403/415, 0 secretos en JS, 307 desde Next OK; BD prod no verificada | 1 Bajo previo (`clientIp`) |
+| 2026-12-14 (sin auditar) | SPEC 23 implementada: Supabase retirado, auth en Neon Auth. Agente y checklist reescritos; auditoría pendiente de lanzar con confirmación | 1 Bajo previo (`clientIp`, ahora en `src/server/client-ip.ts`) |
+| 2026-12-14 16:09 | Auditoría SPEC 23 (Neon Auth, rama develop): BD (rol, grants, `neon_auth` mínimo, `user_id` nullable sin FK) y config de Neon Auth correctas; BFF (sesión, CSRF, auth, perfil, scores, callback) limpio; dev server activo (headers, `/perfil` 302, CSRF 403/415). Pruebas rollback sustituidas por `has_*_privilege`. 1 Bajo nuevo (plugin `organization`) | 2 Bajo (`clientIp`; plugin `organization`) |
 
 ## Hallazgos abiertos
 
-- **Bajo — `clientIp` confía en `x-vercel-forwarded-for`/`x-real-ip`** (`angular/src/server/supabase.ts:23-35`). Solo es fiable tras Vercel; si el Express se expone directo, un cliente falsea `sb-forwarded-for` y esquiva el límite 10/5 min. Corrección: en SPEC 27 documentar/forzar el despliegue tras proxy, o leer solo esas cabeceras si `process.env.VERCEL` existe. Sin aplicar.
+- **Bajo — Plugin `organization` de Neon Auth habilitado sin uso** (`get_neon_auth_config`: `organization.enabled=true`, límites 10/100; `src/` sin referencias). Amplía la superficie de la API de Better Auth (endpoints `/organization/*` accesibles con una sesión válida si se llamaran directamente a Neon Auth, aunque el navegador solo habla con el BFF). Corrección propuesta (sin aplicar): desactivarlo en el panel de Neon Auth de develop y prod (no hay herramienta de escritura). Spec sugerida: incluir en la spec de endurecimiento de auth futura.
+
+- **Bajo — `clientIp` confía en `x-vercel-forwarded-for`/`x-real-ip`** (`src/server/client-ip.ts`; antes `supabase.ts`). Solo es fiable tras Vercel; si el Express se expone directo, un cliente falsea `sb-forwarded-for` y esquiva el límite de Neon Auth por IP. Corrección: en SPEC 27 documentar/forzar el despliegue tras proxy, o leer solo esas cabeceras si `process.env.VERCEL` existe. Sin aplicar.
 - Aceptado/futuro (no hallazgo): sin límite de envíos en `/api/contact` (SPEC 26 Decisiones); enumeración en `signUp` (SPEC 20).
 
 Anterior: (ninguno) — Checks de panel siguen `manual`. Mejoras futuras fuera de alcance (si no están en spec): CSP, HSTS, Permissions-Policy, límite propio de intentos con contraseña errónea (ya aceptado en SPEC 19).
