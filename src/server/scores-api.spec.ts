@@ -3,7 +3,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Db } from './db';
 import { createScoresRouter } from './scores-api';
-import type { DbClient } from './supabase';
+import type { AuthProvider } from './neon-auth';
 
 interface Fakes {
   userId: string | null;
@@ -17,6 +17,7 @@ interface Fakes {
   /** Inserts de `profiles`: valores interpolados. */
   profilesCreated: unknown[][];
   sessionNull: boolean;
+  sessionError: boolean;
   dbNull: boolean;
 }
 
@@ -28,6 +29,7 @@ const fresh = (): Fakes => ({
   inserted: [],
   profilesCreated: [],
   sessionNull: false,
+  sessionError: false,
   dbNull: false,
 });
 
@@ -37,18 +39,25 @@ describe('createScoresRouter', () => {
   let f: Fakes;
   const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-  const client = {
-    auth: {
-      getUser: () =>
-        Promise.resolve({
-          data: {
-            user: f.userId
-              ? { id: f.userId, email: 'ander@x.y', user_metadata: { username: 'Ander' } }
-              : null,
-          },
-        }),
-    },
-  } as unknown as DbClient;
+  const auth = {
+    getSession: () =>
+      Promise.resolve(
+        f.sessionError
+          ? { data: null, error: { code: 'NETWORK_ERROR', status: 502 } }
+          : {
+              data: f.userId
+                ? {
+                    id: f.userId,
+                    email: 'ander@x.y',
+                    name: 'Ander',
+                    image: null,
+                    emailVerified: true,
+                  }
+                : null,
+              error: null,
+            },
+      ),
+  } as unknown as AuthProvider;
 
   const db = ((strings: TemplateStringsArray, ...values: unknown[]): Promise<unknown[]> => {
     const sql = strings.join('?').replace(/\s+/g, ' ').trim();
@@ -73,7 +82,7 @@ describe('createScoresRouter', () => {
       '/api/scores',
       express.json(),
       createScoresRouter({
-        sessionClient: () => (f.sessionNull ? null : client),
+        authProvider: () => (f.sessionNull ? null : auth),
         getDb: () => (f.dbNull ? null : db),
       }),
     );
@@ -154,7 +163,7 @@ describe('createScoresRouter', () => {
     expect(f.inserted).toEqual([]);
   });
 
-  it('crea el perfil perezoso con el username de la sesión si no existe', async () => {
+  it('crea el perfil perezoso con el nombre del usuario de Neon Auth si no existe', async () => {
     f.profiles = [];
     const res = await post({ gameId: 'snake', score: 10 });
     expect(res.status).toBe(201);
@@ -181,8 +190,19 @@ describe('createScoresRouter', () => {
     expect((await post({ gameId: 'snake', score: 10 })).status).toBe(500);
   });
 
-  it('sin configuración de Supabase → 500', async () => {
+  it('sin configuración de Neon Auth → 500', async () => {
     f.sessionNull = true;
     expect((await post({ gameId: 'snake', score: 10 })).status).toBe(500);
+  });
+
+  it('Neon Auth caído al leer la sesión → 500 y no inserta', async () => {
+    f.sessionError = true;
+    expect((await post({ gameId: 'snake', score: 10 })).status).toBe(500);
+    expect(f.inserted).toEqual([]);
+  });
+
+  it('user_id sale de la sesión, nunca del cuerpo', async () => {
+    await post({ gameId: 'snake', score: 10, user_id: 'otro', userId: 'otro' });
+    expect(f.inserted).toEqual([['snake', 'u1', 'ANDER', 10]]);
   });
 });

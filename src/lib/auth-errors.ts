@@ -55,29 +55,14 @@ export function otpError(code: string | undefined): string | null {
   }
 }
 
-// Transitorio (paso 6 de la SPEC 23): `profile-api` aún mapea códigos de Supabase.
-
-/** `auth.signInWithPassword` al verificar la contraseña actual (cambio de contraseña). */
-export function verifyPasswordError(code: string | undefined): string | null {
+/** `POST /change-password`: contraseña actual incorrecta o nueva no admitida. */
+export function changePasswordError(code: string | undefined): string | null {
   switch (code) {
-    case 'over_request_rate_limit':
-      return RATE_LIMIT_ERROR;
-    case 'invalid_credentials':
+    case 'INVALID_PASSWORD':
       return CURRENT_PASSWORD_ERROR;
-    default:
-      return null;
-  }
-}
-
-/** `auth.updateUser({ password })`. */
-export function updatePasswordError(code: string | undefined): string | null {
-  switch (code) {
-    case 'same_password':
-      return SAME_PASSWORD_ERROR;
-    case 'weak_password':
+    case 'PASSWORD_TOO_SHORT':
+    case 'PASSWORD_TOO_LONG':
       return PASSWORD_ERROR;
-    case 'over_request_rate_limit':
-      return RATE_LIMIT_ERROR;
     default:
       return null;
   }

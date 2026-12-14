@@ -3,16 +3,9 @@ import type { SessionUser } from '../app/shared/models/session';
 import type { DbFactory } from './db';
 import { ensureProfile } from './profiles';
 import type { AuthProvider, AuthProviderFactory, AuthUser } from './neon-auth';
-import type { DbClient } from './supabase';
 
 /** Rutas que exigen sesión (paridad con `PROTECTED_ROUTES` de `proxy.ts`). */
 export const PROTECTED_ROUTES: readonly string[] = ['/perfil'];
-
-/**
- * Fábrica del cliente de sesión de Supabase de una petición (`null` si falta la configuración).
- * Transitorio: la usan `auth-navigation`, `profile-api` y `scores-api` hasta los pasos 5 y 6.
- */
-export type SessionClientFactory = (req: Request, res: Response) => DbClient | null;
 
 /**
  * Devuelve el jugador de la sesión de Neon Auth, o `null` sin sesión (o si Neon Auth falla).
@@ -52,8 +45,8 @@ async function usernameFor(getDb: DbFactory, user: AuthUser): Promise<string> {
   }
 }
 
-/** La cuenta tiene identidad de email y contraseña (`providerId = 'credential'`). */
-async function hasPasswordFor(getDb: DbFactory, userId: string): Promise<boolean> {
+/** La cuenta tiene identidad de email y contraseña (`providerId = 'credential'`); `false` si la BD falla. */
+export async function hasPasswordFor(getDb: DbFactory, userId: string): Promise<boolean> {
   const db = getDb();
   if (!db) return false;
   try {

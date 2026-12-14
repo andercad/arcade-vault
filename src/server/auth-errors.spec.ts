@@ -1,15 +1,12 @@
 import {
   CURRENT_PASSWORD_ERROR,
+  changePasswordError,
   EMAIL_NOT_VERIFIED,
   INVALID_CREDENTIALS,
   INVALID_OTP,
-  RATE_LIMIT_ERROR,
-  SAME_PASSWORD_ERROR,
   otpError,
   signInError,
   signUpError,
-  updatePasswordError,
-  verifyPasswordError,
 } from '@/lib/auth-errors';
 import { PASSWORD_ERROR } from '@/lib/auth-validation';
 
@@ -51,22 +48,16 @@ describe('lib/auth-errors', () => {
     it('código desconocido → null', () => expect(otpError('x')).toBeNull());
   });
 
-  describe('verifyPasswordError', () => {
+  describe('changePasswordError', () => {
     it.each([
-      ['over_request_rate_limit', RATE_LIMIT_ERROR],
-      ['invalid_credentials', CURRENT_PASSWORD_ERROR],
-    ])('%s', (code, message) => expect(verifyPasswordError(code)).toBe(message));
+      ['INVALID_PASSWORD', CURRENT_PASSWORD_ERROR],
+      ['PASSWORD_TOO_SHORT', PASSWORD_ERROR],
+      ['PASSWORD_TOO_LONG', PASSWORD_ERROR],
+    ])('%s', (code, message) => expect(changePasswordError(code)).toBe(message));
 
-    it('código desconocido → null', () => expect(verifyPasswordError('x')).toBeNull());
-  });
-
-  describe('updatePasswordError', () => {
-    it.each([
-      ['same_password', SAME_PASSWORD_ERROR],
-      ['weak_password', PASSWORD_ERROR],
-      ['over_request_rate_limit', RATE_LIMIT_ERROR],
-    ])('%s', (code, message) => expect(updatePasswordError(code)).toBe(message));
-
-    it('código desconocido → null', () => expect(updatePasswordError('x')).toBeNull());
+    it('código desconocido o ausente → null', () => {
+      expect(changePasswordError('x')).toBeNull();
+      expect(changePasswordError(undefined)).toBeNull();
+    });
   });
 });

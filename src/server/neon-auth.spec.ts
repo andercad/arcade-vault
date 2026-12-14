@@ -189,6 +189,100 @@ describe('createNeonAuth', () => {
     });
   });
 
+  describe('changePassword', () => {
+    it('envía la actual y la nueva con la sesión y revoca las otras sesiones', async () => {
+      const fetchImpl = vi.fn().mockResolvedValue(reply({ status: true }));
+      const { res } = fakeRes();
+      const auth = createNeonAuth(env, fakeReq(`${SESSION_COOKIE}=${TOKEN}`), res, fetchImpl);
+      expect(await auth.changePassword({ current: 'Vieja1!x', password: 'Nueva2@y' })).toEqual({
+        data: null,
+        error: null,
+      });
+      const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('https://auth.test/neondb/auth/change-password');
+      expect(JSON.parse(init.body as string)).toEqual({
+        currentPassword: 'Vieja1!x',
+        newPassword: 'Nueva2@y',
+        revokeOtherSessions: true,
+      });
+      expect((init.headers as Record<string, string>)['Cookie']).toContain(TOKEN);
+    });
+
+    it('contraseña actual errónea → AuthError INVALID_PASSWORD', async () => {
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValue(reply({ code: 'INVALID_PASSWORD' }, { status: 400 }));
+      const auth = createNeonAuth(
+        env,
+        fakeReq(`${SESSION_COOKIE}=${TOKEN}`),
+        fakeRes().res,
+        fetchImpl,
+      );
+      expect((await auth.changePassword({ current: 'x', password: 'y' })).error).toEqual({
+        code: 'INVALID_PASSWORD',
+        status: 400,
+      });
+    });
+  });
+
+  describe('deleteUser', () => {
+    const platformEnv: NeonAuthEnv = {
+      ...env,
+      platform: { apiKey: 'key', projectId: 'proj 1', branchId: 'br-1' },
+    };
+
+    it('DELETE a la API de plataforma con Bearer y ids codificados', async () => {
+      const fetchImpl = vi.fn().mockResolvedValue(reply({ user: {} }));
+      const auth = createNeonAuth(platformEnv, fakeReq(), fakeRes().res, fetchImpl);
+      expect(await auth.deleteUser('u/1')).toEqual({ data: null, error: null });
+      const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe(
+        'https://console.neon.tech/api/v2/projects/proj%201/branches/br-1/auth/users/u%2F1',
+      );
+      expect(init).toEqual({ method: 'DELETE', headers: { Authorization: 'Bearer key' } });
+    });
+
+    it('404 (usuario ya borrado) cuenta como éxito', async () => {
+      const fetchImpl = vi.fn().mockResolvedValue(reply({}, { status: 404 }));
+      const auth = createNeonAuth(platformEnv, fakeReq(), fakeRes().res, fetchImpl);
+      expect(await auth.deleteUser('u1')).toEqual({ data: null, error: null });
+    });
+
+    it('otro estado o fallo de red → error normalizado', async () => {
+      const server = vi.fn().mockResolvedValue(reply({}, { status: 403 }));
+      expect(
+        (await createNeonAuth(platformEnv, fakeReq(), fakeRes().res, server).deleteUser('u1'))
+          .error,
+      ).toEqual({ code: 'UNKNOWN_ERROR', status: 403 });
+      const network = vi.fn().mockRejectedValue(new Error('down'));
+      expect(
+        (await createNeonAuth(platformEnv, fakeReq(), fakeRes().res, network).deleteUser('u1'))
+          .error?.code,
+      ).toBe('NETWORK_ERROR');
+    });
+
+    it('sin configuración de plataforma no llama a la red', async () => {
+      const fetchImpl = vi.fn();
+      const result = await createNeonAuth(env, fakeReq(), fakeRes().res, fetchImpl).deleteUser(
+        'u1',
+      );
+      expect(result.error?.code).toBe('PLATFORM_NOT_CONFIGURED');
+      expect(fetchImpl).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('clearSession', () => {
+    it('borra la cookie del BFF sin llamar a Neon Auth', () => {
+      const fetchImpl = vi.fn();
+      const { res, cookies } = fakeRes();
+      createNeonAuth(env, fakeReq(`${SESSION_COOKIE}=${TOKEN}`), res, fetchImpl).clearSession();
+      expect(fetchImpl).not.toHaveBeenCalled();
+      expect(cookies).toHaveLength(1);
+      expect(cookies[0]).toContain(`${SESSION_COOKIE}=;`);
+      expect(cookies[0]).toContain('Max-Age=0');
+    });
+  });
+
   describe('registro, acceso y códigos (OTP)', () => {
     const anon = (fetchImpl: ReturnType<typeof vi.fn>) =>
       createNeonAuth(env, fakeReq(), fakeRes().res, fetchImpl as unknown as typeof fetch);

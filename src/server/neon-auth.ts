@@ -9,6 +9,11 @@ export interface NeonAuthEnv {
   siteUrl: string;
   /** `Secure` en la cookie de sesión del BFF. */
   secureCookies: boolean;
+  /**
+   * API de plataforma de Neon (`NEON_API_KEY`, `NEON_PROJECT_ID`, `NEON_BRANCH_ID`): solo para
+   * borrar usuarios, que Neon Auth no expone por HTTP. `undefined` si falta alguna variable.
+   */
+  platform?: { apiKey: string; projectId: string; branchId: string };
 }
 
 /** Error normalizado de Neon Auth (`code` de Better Auth, o `NETWORK_ERROR`/`UNKNOWN_ERROR`). */
@@ -56,8 +61,21 @@ export interface AuthProvider {
   requestPasswordResetOtp(email: string): Promise<AuthResult<null>>;
   /** Canjea el código y fija la contraseña nueva; no abre sesión. */
   resetPasswordWithOtp(email: string, otp: string, password: string): Promise<AuthResult<null>>;
+  /**
+   * Cambia la contraseña verificando la actual (`INVALID_PASSWORD` si no coincide) y cierra
+   * las sesiones de otros dispositivos; la sesión actual sigue abierta.
+   */
+  changePassword(input: { current: string; password: string }): Promise<AuthResult<null>>;
+  /**
+   * Borra el usuario de Neon Auth por la API de plataforma (no hay endpoint HTTP de Neon Auth).
+   * Idempotente: un usuario que ya no existe (404) cuenta como éxito. Sin `platform` en la
+   * configuración devuelve `PLATFORM_NOT_CONFIGURED`.
+   */
+  deleteUser(userId: string): Promise<AuthResult<null>>;
   /** Cierra la sesión en Neon Auth y borra siempre la cookie del BFF. */
   signOut(): Promise<AuthResult<null>>;
+  /** Borra solo la cookie de sesión del BFF, sin llamar a Neon Auth (usuario ya borrado). */
+  clearSession(): void;
   /**
    * Inicia OAuth: devuelve la URL de Neon Auth a la que redirigir y guarda el reto de sesión
    * en la cookie `av_oauth`. Al terminar, Neon Auth vuelve a `${siteUrl}/auth/callback`.
@@ -202,6 +220,38 @@ class NeonAuthHttp implements AuthProvider {
     return this.post('/email-otp/reset-password', { email, otp, password });
   }
 
+  changePassword(input: { current: string; password: string }): Promise<AuthResult<null>> {
+    return this.post('/change-password', {
+      currentPassword: input.current,
+      newPassword: input.password,
+      revokeOtherSessions: true,
+    });
+  }
+
+  async deleteUser(userId: string): Promise<AuthResult<null>> {
+    const platform = this.env.platform;
+    if (!platform) return { data: null, error: { code: 'PLATFORM_NOT_CONFIGURED', status: 500 } };
+    const url =
+      `https://console.neon.tech/api/v2/projects/${encodeURIComponent(platform.projectId)}` +
+      `/branches/${encodeURIComponent(platform.branchId)}/auth/users/${encodeURIComponent(userId)}`;
+    let response: globalThis.Response;
+    try {
+      response = await this.fetchImpl(url, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${platform.apiKey}` },
+      });
+    } catch {
+      return { data: null, error: { code: 'NETWORK_ERROR', status: 502 } };
+    }
+    // 404: el usuario ya no existe (reintento de un borrado a medias).
+    if (response.ok || response.status === 404) return { data: null, error: null };
+    return { data: null, error: { code: 'UNKNOWN_ERROR', status: response.status } };
+  }
+
+  clearSession(): void {
+    this.writeSession('', 0);
+  }
+
   async signOut(): Promise<AuthResult<null>> {
     if (!this.token()) return { data: null, error: null };
     const { error } = await this.call('POST', '/sign-out', {});
@@ -266,7 +316,9 @@ class NeonAuthHttp implements AuthProvider {
   ): Promise<{ json: unknown; error: AuthError | null }> {
     const headers: Record<string, string> = { Origin: this.env.siteUrl };
     const token = this.token();
-    const cookies = [token ? `${UPSTREAM_COOKIE}=${token}` : '', extraCookies ?? ''].filter(Boolean);
+    const cookies = [token ? `${UPSTREAM_COOKIE}=${token}` : '', extraCookies ?? ''].filter(
+      Boolean,
+    );
     if (cookies.length) headers['Cookie'] = cookies.join('; ');
     const ip = clientIp(this.req);
     if (ip) headers['X-Forwarded-For'] = ip;

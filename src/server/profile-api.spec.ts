@@ -2,51 +2,54 @@ import express from 'express';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Db } from './db';
+import type { AuthError, AuthProvider, AuthResult } from './neon-auth';
 import { createProfileRouter } from './profile-api';
-import type { DbClient } from './supabase';
 
-type Err = { code?: string; message?: string } | null;
+const ok: AuthResult<null> = { data: null, error: null };
+const failWith = (code: string, status = 400): AuthResult<null> => ({
+  data: null,
+  error: { code, status } as AuthError,
+});
 
 interface Fakes {
-  user: { id: string; email?: string; app_metadata?: { providers?: string[] } } | null;
+  user: { id: string; email: string } | null;
+  /** Fallo de `getSession` (Neon Auth caído). */
+  sessionError: boolean;
   /** Filas de `update profiles … returning username` dentro de la transacción. */
   updated: { username: string }[];
   /** Filas de `select username from profiles` (vacío = sin perfil). */
   profileRows: { username: string }[];
+  /** La cuenta tiene identidad `credential` en `neon_auth.account`. */
+  credential: boolean;
   /** Error que lanza la transacción o la lectura de Neon (p. ej. `{ code: '23505' }`). */
-  dbError: Err;
+  dbError: { code?: string; message?: string } | null;
   dbNull: boolean;
-  verify: { error: Err };
-  updateUser: { error: Err };
-  signOutOthers: { error: Err };
-  deleteUser: { error: Err };
+  changePassword: AuthResult<null>;
+  deleteUser: AuthResult<null>;
   calls: {
     /** Consultas de cada transacción, en orden (SQL normalizado + valores). */
     tx: { text: string; values: unknown[] }[][];
-    /** Orden de las operaciones entre Neon y Supabase. */
+    /** Orden de las operaciones entre Neon y Neon Auth. */
     order: string[];
-    verify: unknown[];
-    updateUser: unknown[];
-    signOut: unknown[];
+    changePassword: unknown[];
     deleted: string[];
+    cleared: number;
   };
-  authClientUsed: number;
-  sessionNull: boolean;
+  authNull: boolean;
 }
 
 const fresh = (): Fakes => ({
-  user: { id: 'u1', email: 'ana@vault.gg', app_metadata: { providers: ['email'] } },
+  user: { id: 'u1', email: 'ana@vault.gg' },
+  sessionError: false,
   updated: [{ username: 'NUEVO' }],
   profileRows: [{ username: 'ANA' }],
+  credential: true,
   dbError: null,
   dbNull: false,
-  verify: { error: null },
-  updateUser: { error: null },
-  signOutOthers: { error: null },
-  deleteUser: { error: null },
-  calls: { tx: [], order: [], verify: [], updateUser: [], signOut: [], deleted: [] },
-  authClientUsed: 0,
-  sessionNull: false,
+  changePassword: ok,
+  deleteUser: ok,
+  calls: { tx: [], order: [], changePassword: [], deleted: [], cleared: 0 },
+  authNull: false,
 });
 
 describe('createProfileRouter', () => {
@@ -55,44 +58,30 @@ describe('createProfileRouter', () => {
   let f: Fakes;
   const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-  const sessionClient = {
-    auth: {
-      getUser: () => Promise.resolve({ data: { user: f.user } }),
-      signOut: (arg: unknown) => {
-        f.calls.signOut.push(['session', arg]);
-        return Promise.resolve({ error: null });
-      },
+  /** Neon Auth falso. */
+  const auth = {
+    getSession: () =>
+      Promise.resolve(
+        f.sessionError
+          ? { data: null, error: { code: 'NETWORK_ERROR', status: 502 } }
+          : {
+              data: f.user && { ...f.user, name: 'ANA', image: null, emailVerified: true },
+              error: null,
+            },
+      ),
+    changePassword: (input: unknown) => {
+      f.calls.changePassword.push(input);
+      return Promise.resolve(f.changePassword);
     },
-  } as unknown as DbClient;
-
-  const authClient = {
-    auth: {
-      signInWithPassword: (arg: unknown) => {
-        f.calls.verify.push(arg);
-        return Promise.resolve(f.verify);
-      },
-      updateUser: (arg: unknown) => {
-        f.calls.updateUser.push(arg);
-        return Promise.resolve(f.updateUser);
-      },
-      signOut: (arg: unknown) => {
-        f.calls.signOut.push(['auth', arg]);
-        return Promise.resolve(f.signOutOthers);
-      },
+    deleteUser: (id: string) => {
+      f.calls.order.push('auth');
+      f.calls.deleted.push(id);
+      return Promise.resolve(f.deleteUser);
     },
-  } as unknown as DbClient;
-
-  const adminClient = {
-    auth: {
-      admin: {
-        deleteUser: (id: string) => {
-          f.calls.order.push('supabase');
-          f.calls.deleted.push(id);
-          return Promise.resolve(f.deleteUser);
-        },
-      },
+    clearSession: () => {
+      f.calls.cleared++;
     },
-  } as unknown as DbClient;
+  } as unknown as AuthProvider;
 
   /** Neon falso: la plantilla etiquetada devuelve la consulta; `transaction` las registra. */
   const db = Object.assign(
@@ -100,6 +89,9 @@ describe('createProfileRouter', () => {
       const text = strings.join('?').replace(/\s+/g, ' ').trim();
       if (text.startsWith('select username from profiles')) {
         return f.dbError ? Promise.reject(f.dbError) : Promise.resolve(f.profileRows);
+      }
+      if (text.startsWith('select 1 from neon_auth.account')) {
+        return Promise.resolve(f.credential ? [{ '?column?': 1 }] : []);
       }
       return { text, values };
     },
@@ -119,12 +111,7 @@ describe('createProfileRouter', () => {
       '/api/profile',
       express.json(),
       createProfileRouter({
-        sessionClient: () => (f.sessionNull ? null : sessionClient),
-        authClient: () => {
-          f.authClientUsed++;
-          return authClient;
-        },
-        adminClient: () => adminClient,
+        authProvider: () => (f.authNull ? null : auth),
         getDb: () => (f.dbNull ? null : db),
       }),
     );
@@ -211,21 +198,19 @@ describe('createProfileRouter', () => {
     it('sin sesión → 401', async () => {
       f.user = null;
       expect((await call('POST', '/password', body)).status).toBe(401);
-      expect(f.authClientUsed).toBe(0);
+      expect(f.calls.changePassword).toEqual([]);
     });
 
-    it('cuenta sin identidad email (OAuth) → 400 sin tocar auth', async () => {
-      f.user = { id: 'u1', email: 'a@b.co', app_metadata: { providers: ['google'] } };
+    it('cuenta sin contraseña (OAuth) → 400 sin tocar Neon Auth', async () => {
+      f.credential = false;
       expect((await call('POST', '/password', body)).status).toBe(400);
-      expect(f.authClientUsed).toBe(0);
+      expect(f.calls.changePassword).toEqual([]);
     });
 
-    it('verifica la actual, cambia la contraseña y cierra las demás sesiones', async () => {
+    it('cambia la contraseña verificando la actual', async () => {
       const res = await call('POST', '/password', body);
       expect(res.status).toBe(204);
-      expect(f.calls.verify).toEqual([{ email: 'ana@vault.gg', password: 'Actual1!x' }]);
-      expect(f.calls.updateUser).toEqual([{ password: 'Nueva2@yz' }]);
-      expect(f.calls.signOut).toEqual([['auth', { scope: 'others' }]]);
+      expect(f.calls.changePassword).toEqual([{ current: 'Actual1!x', password: 'Nueva2@yz' }]);
     });
 
     it.each([
@@ -237,42 +222,33 @@ describe('createProfileRouter', () => {
         { current: 'Nueva2@yz', password: 'Nueva2@yz', repeat: 'Nueva2@yz' },
         'distinta de la anterior',
       ],
-    ])('%s → 400 sin verificar', async (_name, payload, message) => {
+    ])('%s → 400 sin llamar a Neon Auth', async (_name, payload, message) => {
       const res = await call('POST', '/password', payload);
       expect(res.status).toBe(400);
       expect(await errorOf(res)).toContain(message);
-      expect(f.calls.verify).toEqual([]);
+      expect(f.calls.changePassword).toEqual([]);
     });
 
-    it('contraseña actual errónea → 401 y no cambia nada', async () => {
-      f.verify = { error: { code: 'invalid_credentials' } };
+    it('contraseña actual errónea (INVALID_PASSWORD) → 401', async () => {
+      f.changePassword = failWith('INVALID_PASSWORD');
       const res = await call('POST', '/password', body);
       expect(res.status).toBe(401);
       expect(await errorOf(res)).toBe('La contraseña actual no es correcta.');
-      expect(f.calls.updateUser).toEqual([]);
     });
 
-    it('límite de intentos al verificar → 429', async () => {
-      f.verify = { error: { code: 'over_request_rate_limit' } };
+    it('límite de peticiones (429) → 429', async () => {
+      f.changePassword = failWith('RATE_LIMIT', 429);
       expect((await call('POST', '/password', body)).status).toBe(429);
     });
 
-    it('same_password y weak_password de Auth → 400', async () => {
-      f.updateUser = { error: { code: 'same_password' } };
-      expect((await call('POST', '/password', body)).status).toBe(400);
-      f.updateUser = { error: { code: 'weak_password' } };
+    it('contraseña corta para Neon Auth → 400', async () => {
+      f.changePassword = failWith('PASSWORD_TOO_SHORT');
       expect((await call('POST', '/password', body)).status).toBe(400);
     });
 
     it('error desconocido → 500 genérico y se registra', async () => {
-      f.updateUser = { error: { code: 'raro' } };
+      f.changePassword = failWith('RARO', 500);
       expect((await call('POST', '/password', body)).status).toBe(500);
-      expect(logged).toHaveBeenCalled();
-    });
-
-    it('si falla cerrar las otras sesiones, el cambio sigue siendo 204', async () => {
-      f.signOutOthers = { error: { message: 'x' } };
-      expect((await call('POST', '/password', body)).status).toBe(204);
       expect(logged).toHaveBeenCalled();
     });
   });
@@ -293,7 +269,7 @@ describe('createProfileRouter', () => {
       expect(f.calls.deleted).toEqual([]);
     });
 
-    it('borra scores y perfil en Neon y luego el usuario de Supabase (id de la sesión)', async () => {
+    it('borra scores y perfil en Neon y luego el usuario de Neon Auth (id de la sesión)', async () => {
       const res = await call('DELETE', '/', { confirm: ' ana ', id: 'otro', userId: 'otro' });
       expect(res.status).toBe(204);
       expect(f.calls.tx).toEqual([
@@ -303,11 +279,11 @@ describe('createProfileRouter', () => {
         ],
       ]);
       expect(f.calls.deleted).toEqual(['u1']);
-      expect(f.calls.order).toEqual(['neon', 'supabase']);
-      expect(f.calls.signOut).toEqual([['session', { scope: 'local' }]]);
+      expect(f.calls.order).toEqual(['neon', 'auth']);
+      expect(f.calls.cleared).toBe(1);
     });
 
-    it('reintento sin perfil (Neon ya borrado): completa el borrado en Supabase', async () => {
+    it('reintento sin perfil (Neon ya borrado): completa el borrado en Neon Auth', async () => {
       f.profileRows = [];
       const res = await call('DELETE', '/', { confirm: 'ANA' });
       expect(res.status).toBe(204);
@@ -320,7 +296,7 @@ describe('createProfileRouter', () => {
       expect(f.calls.deleted).toEqual([]);
     });
 
-    it('error de Neon (lectura o borrado) → 500 y no toca Supabase', async () => {
+    it('error de Neon (lectura o borrado) → 500 y no toca Neon Auth', async () => {
       f.dbError = { message: 'x' };
       expect((await call('DELETE', '/', { confirm: 'ANA' })).status).toBe(500);
       expect(f.calls.deleted).toEqual([]);
@@ -332,20 +308,26 @@ describe('createProfileRouter', () => {
       expect(f.calls.deleted).toEqual([]);
     });
 
-    it('fallo del borrado en Supabase → 500, no cierra sesión y se puede reintentar', async () => {
-      f.deleteUser = { error: { message: 'x' } };
+    it('fallo del borrado en Neon Auth → 500, no cierra sesión y se puede reintentar', async () => {
+      f.deleteUser = failWith('UNKNOWN_ERROR', 500);
       expect((await call('DELETE', '/', { confirm: 'ANA' })).status).toBe(500);
-      expect(f.calls.signOut).toEqual([]);
-      expect(f.calls.order).toEqual(['neon', 'supabase']);
+      expect(f.calls.cleared).toBe(0);
+      expect(f.calls.order).toEqual(['neon', 'auth']);
 
-      f.deleteUser = { error: null };
+      f.deleteUser = ok;
       f.profileRows = [];
       expect((await call('DELETE', '/', { confirm: 'ANA' })).status).toBe(204);
     });
   });
 
-  it('sin configuración de Supabase → 500', async () => {
-    f.sessionNull = true;
+  it('sin configuración de Neon Auth → 500', async () => {
+    f.authNull = true;
     expect((await call('PATCH', '/username', { username: 'Nuevo' })).status).toBe(500);
+  });
+
+  it('Neon Auth caído al leer la sesión → 500 y se registra', async () => {
+    f.sessionError = true;
+    expect((await call('PATCH', '/username', { username: 'Nuevo' })).status).toBe(500);
+    expect(logged).toHaveBeenCalled();
   });
 });

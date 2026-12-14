@@ -90,7 +90,10 @@ describe('createAuthRouter', () => {
       f.signOutCalled++;
       return Promise.resolve(f.signOutResult);
     },
-    // OAuth no pasa por auth-api (lo prueba auth-navigation).
+    // Perfil y OAuth no pasan por auth-api (los prueban profile-api y auth-navigation).
+    changePassword: () => Promise.reject(new Error('no usado')),
+    deleteUser: () => Promise.reject(new Error('no usado')),
+    clearSession: () => undefined,
     socialSignInUrl: () => Promise.reject(new Error('no usado')),
     completeSocialSignIn: () => Promise.reject(new Error('no usado')),
   };
