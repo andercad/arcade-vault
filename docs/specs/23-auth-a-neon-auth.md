@@ -1,6 +1,6 @@
 # SPEC 23 — Autenticación a Neon Auth y retirada de Supabase
 
-> **Estado:** 🟢 Aprobado
+> **Estado:** ✅ Implementado
 >
 > **Depende de:** SPEC 22 (datos a Neon), SPEC 26 (auth Angular/BFF), SPEC 28 (producción = Angular), SPEC 29 (retirada de Next), SPEC 16, 17, 18, 19 y 20 (reglas de auth históricas)
 >
@@ -265,19 +265,19 @@ Cada pieza lleva su `.spec.ts` en el mismo paso; los routers se prueban con un `
 
 ## Criterios de aceptación
 
-- [ ] No queda `@supabase/*` en `package.json` ni imports de `lib/supabase/` o `server/supabase` en `src/`.
-- [ ] Registro con confirmación por email, login por email y por usuario, y recuperación de contraseña funcionan de punta a punta.
-- [ ] Login con Google y con GitHub crea cuenta y perfil; si algún proveedor se recorta, consta en Decisiones.
-- [ ] `/perfil` sin sesión redirige (302) a `/login`; el resto de rutas siguen públicas y el invitado puede jugar sin guardar.
-- [ ] Contraseña débil se rechaza en servidor (≥8, minúscula, mayúscula, dígito, símbolo).
-- [ ] Cambiar contraseña exige la actual correcta; eliminar cuenta borra `scores`, `profiles` y el usuario de Neon Auth.
-- [ ] Las puntuaciones antiguas siguen visibles con su `player_name` y `user_id` NULL; las nuevas llevan `user_id`.
-- [ ] La app arranca y compila sin variables `SUPABASE_*`.
-- [ ] `NEON_API_KEY`, `DATABASE_URL` y `RESEND_API_KEY` no aparecen en `dist/arcade-vault/browser` (`npm run check:secret-client`).
-- [ ] Los endpoints `/api/auth/*`, `/api/profile/*` y `SessionUser` mantienen su contrato; Angular solo cambia en el parámetro del reset.
-- [ ] Accesibilidad (WCAG-2.2-AA): login, registro, olvido y reset conservan etiquetas, foco, anuncio de errores y teclado; sin regresiones frente a la SPEC 25 (deuda de contraste diferida).
-- [ ] `security-auditor`, checklist, `CLAUDE.md`, `README.md` y runbook describen Neon, sin Supabase activo.
-- [ ] `ng build && ng test --watch=false && ng lint` en verde (cobertura ≥80 % fuera de `src/lib/**`).
+- [x] No queda `@supabase/*` en `package.json` ni imports de `lib/supabase/` o `server/supabase` en `src/`.
+- [x] Registro con confirmación por email, login por email y por usuario, y recuperación de contraseña funcionan de punta a punta.
+- [x] Login con Google y con GitHub crea cuenta y perfil; si algún proveedor se recorta, consta en Decisiones.
+- [x] `/perfil` sin sesión redirige (302) a `/login`; el resto de rutas siguen públicas y el invitado puede jugar sin guardar.
+- [x] Contraseña débil se rechaza en servidor (≥8, minúscula, mayúscula, dígito, símbolo).
+- [x] Cambiar contraseña exige la actual correcta; eliminar cuenta borra `scores`, `profiles` y el usuario de Neon Auth.
+- [x] Las puntuaciones antiguas siguen visibles con su `player_name` y `user_id` NULL; las nuevas llevan `user_id`.
+- [x] La app arranca y compila sin variables `SUPABASE_*`.
+- [x] `NEON_API_KEY`, `DATABASE_URL` y `RESEND_API_KEY` no aparecen en `dist/arcade-vault/browser` (`npm run check:secret-client`).
+- [x] Los endpoints `/api/auth/*`, `/api/profile/*` y `SessionUser` mantienen su contrato; Angular solo cambia en el parámetro del reset.
+- [x] Accesibilidad (WCAG-2.2-AA): login, registro, olvido y reset conservan etiquetas, foco, anuncio de errores y teclado; sin regresiones frente a la SPEC 25 (deuda de contraste diferida).
+- [x] `security-auditor`, checklist, `CLAUDE.md`, `README.md` y runbook describen Neon, sin Supabase activo.
+- [x] `ng build && ng test --watch=false && ng lint` en verde (cobertura ≥80 % fuera de `src/lib/**`).
 
 ---
 

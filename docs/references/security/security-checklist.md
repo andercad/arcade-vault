@@ -25,7 +25,9 @@ Desde la SPEC 23 la identidad es **Neon Auth** (Better Auth gestionado) detrás 
 - [x] IP del jugador de cabecera fiable (SPEC 20): `clientIp()` usa `x-vercel-forwarded-for`, `x-real-ip` o la **última** entrada de `x-forwarded-for` (la primera es falsificable); se reenvía a Neon Auth como `X-Forwarded-For`
 - [x] Origen fijo (SPEC 20): `SITE_URL` (obligatoria en prod; en dev `http://localhost:4200`), nunca `Origin`/`Host`; es el `Origin` que el BFF envía a Neon Auth y debe estar en sus orígenes de confianza (`trusted_origins`) en prod
 - [ ] Enumeración de cuentas en `sign-up` ("Ese usuario ya existe", "Ese correo ya está registrado") — **riesgo aceptado (SPEC 20)**: UX clara, sin datos sensibles; `sign-in` y `forgot-password` no enumeran. Mejora futura: mensajes genéricos
-- [ ] Límite propio de intentos de login, de reenvío de código y del contacto, CAPTCHA — **fuera de alcance (SPEC 19/23/26)**: se depende de los límites de Neon Auth (`TOO_MANY_ATTEMPTS` → 429)
+- [x] Límite de intentos de login (SPEC 23): Neon Auth responde 429 con `x-retry-after` tras ~9 fallos seguidos por IP (probado en `develop`); el BFF lo mapea por `status` a `RATE_LIMIT_ERROR`. Corrige la limitación de Supabase (SPEC 19), que no devolvía 429 en el login con contraseña
+- [ ] Contraseñas filtradas (HIBP): Neon Auth no ofrece el plugin; posible comprobación propia en el BFF con la API _k-anonymity_ de Pwned Passwords — mejora futura
+- [ ] Límite propio del contacto y del reenvío de código, CAPTCHA — **fuera de alcance (SPEC 26)**
 
 ### App Angular y BFF (SPEC 17, 18, 26)
 
@@ -51,6 +53,7 @@ const securityHeaders = [
 
 ### Comprobaciones manuales (paneles de Neon y Vercel)
 
+- [ ] Neon Auth en prod: **"Allow Localhost" desactivado** y sin `localhost` en `trusted_origins`
 - [ ] Neon Auth de cada rama: verificación de email por `otp`, `trusted_origins` con `SITE_URL` en prod, proveedores Google y GitHub `standard` con sus callbacks, `revoke_sessions_on_password_reset`
 - [ ] Vercel (Production): `DATABASE_URL`, `NEON_API_KEY` y `RESEND_API_KEY` como _Sensitive_; `SITE_URL` sin `/` final; `NEON_AUTH_BASE_URL`, `NEON_PROJECT_ID` y `NEON_BRANCH_ID` de la rama `production`
 - [ ] `NEON_API_KEY` de prod con ámbito mínimo (solo el proyecto)

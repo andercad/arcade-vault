@@ -36,14 +36,17 @@ Claude no toca prod: todo esto lo haces tú.
 
 1. **Habilitar Neon Auth** en la rama `production` y copiar la **Base URL** (`<NEON_AUTH_URL>`, termina en `/<base de datos>/auth`).
 2. **Orígenes de confianza** (`trusted_origins`): añadir `<PROD_URL>`. Es el valor de `SITE_URL`, el `Origin` que envía el BFF; sin él, Neon Auth responde `INVALID_ORIGIN`.
+   - **Desactivar "Allow Localhost"** (Settings → Better Auth): viene activo por defecto para desarrollo y en prod permitiría peticiones de auth con `Origin` `localhost` (lo recomienda la checklist de producción de Neon).
+   - Quitar `http://localhost:4200/` de `trusted_origins` en prod si estuviera.
 3. **Email**:
    - Verificación de email **obligatoria por código (`otp`)**, con envío al registrarse y sesión automática tras verificar.
    - `revoke_sessions_on_password_reset` activo.
-   - Proveedor de correo compartido de Neon (`auth@mail.myneon.app`; el remitente dice "Neon Auth"). Un remitente propio exigiría SMTP y dominio verificados (spec futura).
+   - Proveedor de correo compartido de Neon (`auth@mail.myneon.app`; el remitente dice "Neon Auth"). Está pensado para desarrollo y **tiene límite de envíos**: aceptable para el curso; con tráfico real hace falta SMTP propio y dominio verificado (spec futura).
 4. **Google** (app OAuth propia de Google Cloud Console): en Neon Auth → proveedores, tipo `standard` con client id y secret (pegados por ti en el panel); en Google Cloud añadir a "URI de redirección autorizadas" la **URL de callback que muestra Neon Auth**.
 5. **GitHub** (OAuth App propia por entorno): crearla en GitHub con la **URL de callback que muestra Neon Auth**, y pegar client id y secret en el panel de Neon.
-6. **API key de plataforma** para borrar cuentas (Neon Auth no expone el borrado por HTTP): crear una key de **ámbito mínimo** (solo este proyecto) y apuntar `NEON_PROJECT_ID` y el id de la rama `production` (`NEON_BRANCH_ID`).
-7. **Aviso a los usuarios**: Supabase no se migra; quien tuviera cuenta debe registrarse de nuevo (con el mismo username si sigue libre; las puntuaciones antiguas conservan su `player_name`, pero ya no tienen dueño). Publicar el aviso antes del corte.
+6. **Límites de Neon Auth**: no hay nada que configurar. Verificado en `develop`: tras 9 logins fallidos seguidos desde la misma IP responde 429 con `x-retry-after`, y el BFF lo muestra como "Demasiados intentos".
+7. **API key de plataforma** para borrar cuentas (Neon Auth no expone el borrado por HTTP): crear una key de **ámbito mínimo** (solo este proyecto) y apuntar `NEON_PROJECT_ID` y el id de la rama `production` (`NEON_BRANCH_ID`).
+8. **Aviso a los usuarios**: Supabase no se migra; quien tuviera cuenta debe registrarse de nuevo (con el mismo username si sigue libre; las puntuaciones antiguas conservan su `player_name`, pero ya no tienen dueño). Publicar el aviso antes del corte.
 
 ## 3. Vercel: proyecto y variables de entorno
 
