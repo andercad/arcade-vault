@@ -1,0 +1,18 @@
+@if (result(); as r) {
+  @if (r.status === 'saved') {
+    <div class="pending-notice saved" role="status">
+      <span class="msg">▸ {{ summary() }} GUARDADOS</span>
+      <button type="button" class="btn ghost" (click)="dismiss()">CERRAR</button>
+    </div>
+  } @else {
+    <div class="pending-notice failed" role="alert">
+      <span class="msg">NO SE PUDO GUARDAR TU PUNTUACIÓN: {{ summary() }}</span>
+      <span class="actions">
+        @if (r.retryable) {
+          <button type="button" class="btn yellow" (click)="retry()">REINTENTAR</button>
+        }
+        <button type="button" class="btn ghost" (click)="dismiss()">CERRAR</button>
+      </span>
+    </div>
+  }
+}

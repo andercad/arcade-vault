@@ -1,3 +1,5 @@
+<app-pending-score-notice />
+
 @if (games.error() || (games.status() === 'resolved' && !gameList().length)) {
   <app-data-error />
 } @else if (rankings.hasValue()) {

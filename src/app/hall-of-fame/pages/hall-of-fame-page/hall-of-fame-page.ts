@@ -2,10 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   input,
   linkedSignal,
+  untracked,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -16,8 +18,10 @@ import { DataErrorComponent } from '@shared/components/data-error/data-error';
 import { LoadingComponent } from '@shared/components/loading/loading';
 import { ScoreEmptyComponent } from '@shared/components/score-empty/score-empty';
 import { GamesService } from '@shared/services/games.service';
+import { PendingScoreService } from '@shared/services/pending-score.service';
 import { SessionService } from '@shared/services/session.service';
 import { formatScore } from '@shared/utils/format';
+import { PendingScoreNoticeComponent } from '../../components/pending-score-notice/pending-score-notice';
 import { PodiumSlotComponent } from '../../components/podium-slot/podium-slot';
 
 /** Filas del ranking de cada pestaña. */
@@ -30,7 +34,8 @@ type Rankings = Record<string, ScoreRow[] | null>;
 
 /**
  * Ruta `/salon-de-la-fama`: una pestaña por juego (patrón ARIA *tabs*), podio top 3 y tabla
- * top 12. `?juego=<id>` elige la pestaña inicial (desconocido → la primera). Carga el catálogo
+ * top 12. `?juego=<id>` elige la pestaña inicial (desconocido → la primera). Muestra el aviso de la
+ * puntuación pendiente del invitado y recarga el ranking cuando se guarda. Carga el catálogo
  * y un ranking por juego en paralelo; el fallo de un ranking solo afecta a su pestaña.
  */
 @Component({
@@ -39,6 +44,7 @@ type Rankings = Record<string, ScoreRow[] | null>;
     RouterLink,
     DataErrorComponent,
     LoadingComponent,
+    PendingScoreNoticeComponent,
     PodiumSlotComponent,
     ScoreEmptyComponent,
   ],
@@ -50,6 +56,7 @@ type Rankings = Record<string, ScoreRow[] | null>;
 export default class HallOfFamePageComponent {
   private readonly gamesService = inject(GamesService);
   private readonly session = inject(SessionService);
+  private readonly pendingScore = inject(PendingScoreService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   // ========== Inputs ==========
@@ -115,6 +122,14 @@ export default class HallOfFamePageComponent {
       delay: i * ROW_STEP_MS,
     })),
   );
+
+  // ========== Lifecycle ==========
+  constructor() {
+    // Tras canjear la puntuación del invitado (SPEC 35) el ranking debe incluirla.
+    effect(() => {
+      if (this.pendingScore.result()?.status === 'saved') untracked(() => this.rankings.reload());
+    });
+  }
 
   // ========== Event handlers ==========
   /** Teclado de la lista de pestañas: flechas (circular), `Home` y `End`. */
