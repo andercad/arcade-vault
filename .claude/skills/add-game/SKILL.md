@@ -71,7 +71,7 @@ Con `AskUserQuestion`, solo lo que no puedas deducir (máx. 4 por tanda; recomie
   - El `color` **no se pregunta ni se elige**: es `CATEGORY_COLOR[cat]` (`src/lib/games.ts`, SPEC 15), ver tabla "Color por categoría" de `checklist.md`. BD (`games_cat_color_check`), `Category`/`AccentColor` y el CSS ya admiten las 11 categorías y 11 colores.
 - Campos del HUD de plataforma: `score` siempre; el resto según el juego (vidas, nivel, líneas…).
 - Extras del original: ¿se portan o quedan fuera? (menús, skins, sonido, selector de nivel, récords en `localStorage`).
-- Teclas de pausa (por defecto `Esc` y `P`) y si hay controles táctiles (por defecto fuera, con aviso "REQUIERE TECLADO").
+- Teclas de pausa (por defecto `Esc` y `P`) y esquema de gestos táctiles (`swipe`, `drag-steps`, `joystick` o `pointer`; obligatorio, SPEC 33). Propón el que encaje con las teclas del motor; no preguntes si hay táctil.
 - Si el registro genérico no existe: confirmar que la spec incluya su extracción (recomendado).
 
 No preguntes lo que ya dicta `checklist.md`.

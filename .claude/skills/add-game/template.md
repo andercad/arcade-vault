@@ -25,14 +25,14 @@ Sustituye `<slug>`, `<Juego>` y los datos entre `<>` por los del juego.
 - Motor en `src/lib/<slug>/` (port fiel / diseño nuevo) con `create<Juego>Game`.
 - Fila `<slug>` en `games` por migración; portada `cover-<slug>`.
 - Integración en el reproductor (registro genérico) con HUD de plataforma: <campos>.
-- `touchControls` en el registro (d-pad + 0-2 botones de acción que emiten las teclas del juego, ver SPEC 12).
+- `touchGestures` y `controlsHelp` en el registro (esquema de gestos que emite las teclas del juego y ayuda de controles, ver SPEC 33).
 - Pausa por botón y por `<teclas>`, FIN, game over, guardado con `submitScore`.
 - Añadir la spec a `CLAUDE.md` y `README.md` en el mismo cambio.
 
 **Fuera de alcance (specs futuras):**
 
 - <Extras del original no portados: menús, skins, sonido, selector de nivel…>
-- Gestos sobre el canvas, cambios de reglas/balance, Neon Auth, otros juegos, tests.
+- Esquemas de gestos nuevos (variante de `TouchGestures`), cambios de reglas/balance, Neon Auth, otros juegos, tests.
 
 ## Modelo de datos
 
@@ -93,10 +93,10 @@ Cada paso lleva dos listas: **Acciones** y **Verificaciones** (observables: coma
 6. **Registro del juego.**
    - **Acciones:**
      - Registrar el juego en `src/lib/game-registry.ts`.
-     - Definir `touchControls` (solo las direcciones y acciones que usa el juego).
+     - Definir `touchGestures` y `controlsHelp` (solo las teclas y acciones que usa el juego).
    - **Verificaciones:**
      - `/juegos/<slug>/jugar` monta el canvas.
-     - Con emulación táctil aparece el mando.
+     - Con emulación táctil los gestos controlan el juego y CONTROLES muestra la ayuda.
 7. **Migración seed.**
    - **Acciones:**
      - Crear `docs/neon/migrations/NNNN_seed_<slug>.sql` con el `color` de `CATEGORY_COLOR[<CAT>]` (mapa de `checklist.md`).

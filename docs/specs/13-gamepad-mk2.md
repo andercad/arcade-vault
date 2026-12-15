@@ -1,6 +1,7 @@
 # SPEC 13 — Apariencia Gamepad MK-II del mando táctil
 
-> **Estado:** Implementado
+> **Estado:** ⚪ Obsoleto
+> **Nota:** Sustituida por la SPEC 33.
 > **Histórica:** describe la app Next.js, retirada en la SPEC 29; se conserva como referencia de decisiones y ya no refleja el código.
 > **Depende de:** SPEC 12 (controles táctiles)
 > **Fecha:** 2026-11-17
