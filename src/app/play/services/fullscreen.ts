@@ -101,13 +101,10 @@ export class FullscreenService {
     this.destroyRef.onDestroy(() => this.document.removeEventListener('fullscreenchange', update));
   }
 
-  /** `true` si la app corre instalada como PWA (`display-mode: standalone`/`fullscreen`). */
+  /** `true` si la app corre instalada como PWA (`display-mode: standalone`). */
   private standalone(): boolean {
-    const win = this.document.defaultView;
-    return (
-      !!win?.matchMedia?.('(display-mode: standalone)').matches ||
-      !!win?.matchMedia?.('(display-mode: fullscreen)').matches
-    );
+    // Solo `standalone`: `display-mode: fullscreen` también coincide al usar la API Fullscreen.
+    return !!this.document.defaultView?.matchMedia?.('(display-mode: standalone)').matches;
   }
 
   private orientation(): LockableOrientation | undefined {
