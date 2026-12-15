@@ -1,4 +1,6 @@
 // Contrato común de motores de juego (lo implementan los adaptadores del registro).
+/** Orientación del dispositivo en la que el juego se ve más grande. */
+export type Orientation = 'landscape' | 'portrait';
 export type GameStatus = 'playing' | 'paused' | 'gameover' | 'dead';
 
 export interface HudItem {

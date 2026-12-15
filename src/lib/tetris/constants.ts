@@ -60,7 +60,7 @@ export const PIECES: number[][][] = [
 export const LINE_SCORES = [0, 100, 300, 500, 800];
 
 // Paletas por skin (índice = tipo de pieza: I O T S Z J L N)
-export const RETRO_COLORS: (string | null)[] = [
+export const CLASSIC_COLORS: (string | null)[] = [
   null,
   '#4dd0e1', // I - cyan
   '#ffd54f', // O - yellow
@@ -82,18 +82,7 @@ export const NEON_COLORS: (string | null)[] = [
   '#ff9100',
   '#e0e0e0',
 ];
-export const PASTEL_COLORS: (string | null)[] = [
-  null,
-  '#a8e6f0',
-  '#fff3b0',
-  '#d7b8f3',
-  '#b9f0c4',
-  '#ffb3b3',
-  '#b5d3ff',
-  '#ffd3a5',
-  '#d9e2e7',
-];
-export const PIXEL_COLORS: (string | null)[] = [
+export const RETRO_COLORS: (string | null)[] = [
   null,
   '#29b6f6',
   '#fdd835',

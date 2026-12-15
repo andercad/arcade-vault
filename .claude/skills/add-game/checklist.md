@@ -30,7 +30,7 @@ Reglas que toda spec generada por `/add-game` debe respetar. Si el código actua
 - Etiqueta del botón y overlay derivados de `snapshot.status` (reflejan también la pausa por teclado).
 - `GamePlayer` no se ramifica por `game.id`: el juego se registra en el registro genérico (`src/lib/game-registry.ts`); si no existe, la spec lo extrae primero sin cambiar el comportamiento de Asteroids.
 - Canvas lógico fijo, escalado por CSS al 100 % del ancho con `aspect-ratio` y `max-width`; sin escalado por `devicePixelRatio` salvo decisión explícita.
-- Controles táctiles: `touchGestures` (esquema `swipe`, `drag-steps`, `joystick` o `pointer`) y `controlsHelp` (teclado + táctil) en `GAME_REGISTRY`, ambos obligatorios (SPEC 33); `src/app/play/components/touch-surface` traduce los gestos a `KeyboardEvent` sintéticos en `window` solo con `pointer: coarse`. Un esquema nuevo = variante de `TouchGestures` + manejador en `touch-surface`.
+- Controles táctiles: `touchGestures` (esquema `swipe`, `drag-steps`, `joystick` o `pointer`) y `controlsHelp` (teclado + táctil) en `GAME_REGISTRY`, ambos obligatorios (SPEC 33), y `orientation` (`'landscape' | 'portrait'`, obligatoria, SPEC 34); `src/app/play/components/touch-surface` traduce los gestos a `KeyboardEvent` sintéticos en `window` solo con `pointer: coarse`. Un esquema nuevo = variante de `TouchGestures` + manejador en `touch-surface`.
 - Los motores **no deben filtrar `e.isTrusted`**: las teclas del mando son sintéticas. Leer `e.code`, no `e.key`.
 
 ## Datos y leaderboard
@@ -79,7 +79,7 @@ Criterio de aceptación: la tarjeta de `/juegos` muestra el botón JUGAR con el 
 - [ ] La puntuación aparece en la ficha, el Salón (tab del juego) y la actividad de la home; la tarjeta muestra `best` y `plays` actualizados.
 - [ ] "SALIR" y "VOLVER AL VAULT" no dejan listeners ni bucle activos (las flechas vuelven a hacer scroll).
 - [ ] En desarrollo (StrictMode) hay una sola instancia y velocidad normal.
-- [ ] A 375 px el canvas no desborda; la capa `touch-surface` solo aparece con `pointer: coarse`, los gestos de `touchGestures` manejan el juego (sin teclas pegadas al soltar) y CONTROLES muestra `controlsHelp`.
+- [ ] A 375 px el canvas no desborda; la capa `touch-surface` solo aparece con `pointer: coarse`, los gestos de `touchGestures` manejan el juego (sin teclas pegadas al soltar) y CONTROLES muestra `controlsHelp`; en táctil entra a pantalla completa con el `orientation` del juego.
 - [ ] Asteroids y los demás juegos registrados siguen funcionando igual.
 - [ ] `docs/references/started-games/` no ha cambiado.
 - [ ] Tras verificar, las filas de prueba de `scores` están borradas.

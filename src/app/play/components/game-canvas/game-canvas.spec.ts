@@ -19,6 +19,7 @@ function fakeDefinition(id: string, width = 400, height = 300) {
   const engines: FakeEngine[] = [];
   const callbacks: GameCallbacks[] = [];
   const definition: GameDefinition = {
+    orientation: 'landscape',
     id,
     width,
     height,

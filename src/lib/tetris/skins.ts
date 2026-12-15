@@ -1,6 +1,5 @@
-import { NEON_COLORS, PASTEL_COLORS, PIXEL_COLORS, RETRO_COLORS } from './constants';
+import { CLASSIC_COLORS, NEON_COLORS, RETRO_COLORS } from './constants';
 import type { SkinName } from './types';
-import { roundRectPath } from './utils';
 
 export interface Skin {
   label: string;
@@ -15,9 +14,9 @@ export interface Skin {
 const NEON_GLOW = 12;
 
 export const SKINS: Record<SkinName, Skin> = {
-  retro: {
-    label: 'Retro',
-    colors: RETRO_COLORS,
+  classic: {
+    label: 'Classic',
+    colors: CLASSIC_COLORS,
     bg: null,
     grid: null,
     glow: 0,
@@ -28,43 +27,9 @@ export const SKINS: Record<SkinName, Skin> = {
       c.fillRect(px + 1, py + 1, s - 2, 4);
     },
   },
-  neon: {
-    label: 'Neon',
-    colors: NEON_COLORS,
-    bg: '#000000',
-    grid: '#14141f',
-    glow: NEON_GLOW,
-    draw(c, px, py, s, color) {
-      c.save();
-      c.shadowColor = color;
-      c.shadowBlur = NEON_GLOW;
-      c.strokeStyle = color;
-      c.lineWidth = 2;
-      c.strokeRect(px + 3, py + 3, s - 6, s - 6);
-      c.fillStyle = color;
-      c.globalAlpha *= 0.35;
-      c.fillRect(px + 3, py + 3, s - 6, s - 6);
-      c.restore();
-    },
-  },
-  pastel: {
-    label: 'Pastel',
-    colors: PASTEL_COLORS,
-    bg: null,
-    grid: null,
-    glow: 0,
-    draw(c, px, py, s, color) {
-      roundRectPath(c, px + 1.5, py + 1.5, s - 3, s - 3, s * 0.3);
-      c.fillStyle = color;
-      c.fill();
-      c.strokeStyle = 'rgba(255,255,255,0.7)';
-      c.lineWidth = 1.5;
-      c.stroke();
-    },
-  },
-  pixel: {
-    label: 'Pixel art',
-    colors: PIXEL_COLORS,
+  retro: {
+    label: 'Retro',
+    colors: RETRO_COLORS,
     bg: null,
     grid: null,
     glow: 0,
@@ -87,6 +52,25 @@ export const SKINS: Record<SkinName, Skin> = {
       c.fillRect(px + s - u, py, u, s);
     },
   },
+  neon: {
+    label: 'Neon',
+    colors: NEON_COLORS,
+    bg: '#000000',
+    grid: '#14141f',
+    glow: NEON_GLOW,
+    draw(c, px, py, s, color) {
+      c.save();
+      c.shadowColor = color;
+      c.shadowBlur = NEON_GLOW;
+      c.strokeStyle = color;
+      c.lineWidth = 2;
+      c.strokeRect(px + 3, py + 3, s - 6, s - 6);
+      c.fillStyle = color;
+      c.globalAlpha *= 0.35;
+      c.fillRect(px + 3, py + 3, s - 6, s - 6);
+      c.restore();
+    },
+  },
 };
 
-export const DEFAULT_SKIN: SkinName = 'retro';
+export const DEFAULT_SKIN: SkinName = 'classic';

@@ -11,7 +11,14 @@
   </label>
 </ng-template>
 
-<div class="av-player fade-in">
+<!-- Acciones del HUD de escritorio (en táctil van en el menú de la pausa) -->
+<ng-template #menuActionsTpl>
+  <button type="button" class="btn magenta" (click)="finish()">FIN</button>
+  <button type="button" class="btn" (click)="openControls()">CONTROLES</button>
+  <a [routerLink]="['/juegos', game().id]" class="btn ghost">SALIR</a>
+</ng-template>
+
+<div #player class="av-player fade-in">
   <div class="player-hud">
     <div class="hud-stats">
       <div class="hud-stat">
@@ -29,16 +36,23 @@
         </div>
       }
     </div>
-    @for (opt of liveOptions(); track opt.key) {
-      <ng-container *ngTemplateOutlet="optionTpl; context: { $implicit: opt }" />
+    @if (!coarsePointer.coarse()) {
+      @for (opt of liveOptions(); track opt.key) {
+        <ng-container *ngTemplateOutlet="optionTpl; context: { $implicit: opt }" />
+      }
     }
     <div class="hud-actions">
       <button type="button" class="btn yellow" (click)="togglePause()">
         {{ paused() ? 'REANUDAR' : 'PAUSA' }}
       </button>
-      <button type="button" class="btn magenta" (click)="finish()">FIN</button>
-      <button type="button" class="btn" (click)="openControls()">CONTROLES</button>
-      <a [routerLink]="['/juegos', game().id]" class="btn ghost">SALIR</a>
+      @if (!coarsePointer.coarse()) {
+        <ng-container *ngTemplateOutlet="menuActionsTpl" />
+      }
+      @if (fullscreen.supported() && !coarsePointer.coarse()) {
+        <button type="button" class="btn cyan" (click)="toggleFullscreen()">
+          {{ fullscreen.active() ? 'SALIR DE PANTALLA COMPLETA' : 'PANTALLA COMPLETA' }}
+        </button>
+      }
     </div>
   </div>
 
@@ -61,7 +75,19 @@
           <div>
             <div class="pixel neon-yellow pause-title">EN PAUSA</div>
             <div class="mono pause-hint">PULSA REANUDAR, P O ESC PARA CONTINUAR</div>
-            @if (restartOptions().length > 0) {
+            @if (coarsePointer.coarse()) {
+              <div class="pause-options pause-menu">
+                <button #resume type="button" class="btn yellow" (click)="togglePause()">
+                  REANUDAR
+                </button>
+                @for (opt of liveOptions(); track opt.key) {
+                  <ng-container *ngTemplateOutlet="optionTpl; context: { $implicit: opt }" />
+                }
+                <button type="button" class="btn" (click)="openControls()">CONTROLES</button>
+                <button type="button" class="btn magenta" (click)="finish()">FIN</button>
+                <a [routerLink]="['/juegos', game().id]" class="btn ghost">SALIR</a>
+              </div>
+            } @else if (restartOptions().length > 0) {
               <div class="pause-options">
                 @for (opt of restartOptions(); track opt.key) {
                   <ng-container *ngTemplateOutlet="optionTpl; context: { $implicit: opt }" />

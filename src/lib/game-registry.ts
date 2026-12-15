@@ -3,6 +3,7 @@ import type {
   GameEngine,
   GameOption,
   GameSnapshot,
+  Orientation,
   TouchGestures,
   ControlsHelp,
 } from '@/lib/game-engine';
@@ -21,7 +22,7 @@ import {
   SKINS as ARKANOID_SKINS,
 } from '@/lib/arkanoid/skins';
 import { createTetrisGame } from '@/lib/tetris/engine';
-import { H as TETRIS_H, MAX_START_LEVEL, W as TETRIS_W } from '@/lib/tetris/constants';
+import { H as TETRIS_H, W as TETRIS_W } from '@/lib/tetris/constants';
 import { createSnakeGame } from '@/lib/snake/engine';
 import { H as SNAKE_H, W as SNAKE_W } from '@/lib/snake/constants';
 import type { SkinName as SnakeSkinName, SnakeSnapshot } from '@/lib/snake/types';
@@ -37,6 +38,7 @@ export interface GameDefinition {
   id: string; // = games.id
   width: number; // canvas lógico
   height: number;
+  orientation: Orientation; // orientación preferida en móvil (SPEC 34)
   aria: string;
   options?: GameOption[];
   touchGestures: TouchGestures; // esquema táctil (SPEC 33)
@@ -59,6 +61,7 @@ const asteroids: GameDefinition = {
   id: 'asteroids',
   width: ASTEROIDS_W,
   height: ASTEROIDS_H,
+  orientation: 'landscape',
   aria: 'Asteroids',
   options: [
     {
@@ -123,6 +126,7 @@ const tetris: GameDefinition = {
   id: 'tetris',
   width: TETRIS_W,
   height: TETRIS_H,
+  orientation: 'portrait',
   aria: 'Tetris',
   options: [
     {
@@ -134,16 +138,6 @@ const tetris: GameDefinition = {
       })),
       defaultValue: DEFAULT_SKIN,
       appliesOn: 'live',
-    },
-    {
-      key: 'startLevel',
-      label: 'Nivel inicial',
-      choices: Array.from({ length: MAX_START_LEVEL }, (_, i) => ({
-        value: String(i + 1),
-        label: String(i + 1),
-      })),
-      defaultValue: '1',
-      appliesOn: 'restart',
     },
   ],
   touchGestures: {
@@ -183,7 +177,6 @@ const tetris: GameDefinition = {
       destroy: game.destroy,
       setOption: (key, value) => {
         if (key === 'skin') game.setSkin(value as SkinName);
-        else if (key === 'startLevel') game.setStartLevel(Number(value));
       },
     };
   },
@@ -204,6 +197,7 @@ const arkanoid: GameDefinition = {
   id: 'arkanoid',
   width: ARKANOID_W,
   height: ARKANOID_H,
+  orientation: 'portrait',
   aria: 'Arkanoid',
   options: [
     {
@@ -263,6 +257,7 @@ const snake: GameDefinition = {
   id: 'snake',
   width: SNAKE_W,
   height: SNAKE_H,
+  orientation: 'landscape',
   aria: 'Snake',
   options: [
     {
@@ -321,6 +316,7 @@ const frogger: GameDefinition = {
   id: 'frogger',
   width: FROGGER_W,
   height: FROGGER_H,
+  orientation: 'landscape',
   aria: 'Frogger',
   options: [
     {

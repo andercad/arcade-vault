@@ -25,6 +25,7 @@ Sustituye `<slug>`, `<Juego>` y los datos entre `<>` por los del juego.
 - Motor en `src/lib/<slug>/` (port fiel / diseño nuevo) con `create<Juego>Game`.
 - Fila `<slug>` en `games` por migración; portada `cover-<slug>`.
 - Integración en el reproductor (registro genérico) con HUD de plataforma: <campos>.
+- `orientation` (`'landscape' | 'portrait'`) en el registro: la que se bloquea a pantalla completa en móvil (SPEC 34).
 - `touchGestures` y `controlsHelp` en el registro (esquema de gestos que emite las teclas del juego y ayuda de controles, ver SPEC 33).
 - Pausa por botón y por `<teclas>`, FIN, game over, guardado con `submitScore`.
 - Añadir la spec a `CLAUDE.md` y `README.md` en el mismo cambio.
@@ -93,7 +94,7 @@ Cada paso lleva dos listas: **Acciones** y **Verificaciones** (observables: coma
 6. **Registro del juego.**
    - **Acciones:**
      - Registrar el juego en `src/lib/game-registry.ts`.
-     - Definir `touchGestures` y `controlsHelp` (solo las teclas y acciones que usa el juego).
+     - Definir `orientation` (la preferida del juego en móvil), `touchGestures` y `controlsHelp` (solo las teclas y acciones que usa el juego).
      - Añadir `<slug>: <mínimo>` a `MIN_SCORE` en `src/lib/min-score.ts` (puntuación mínima para guardar).
    - **Verificaciones:**
      - `/juegos/<slug>/jugar` monta el canvas.
