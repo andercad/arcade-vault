@@ -1,6 +1,6 @@
 # SPEC 34 — Modo inmersivo y pantalla completa en el reproductor
 
-> **Estado:** 🟢 Aprobado
+> **Estado:** ✅ Implementado
 >
 > **Depende de:** SPEC 24 (reproductor Angular), SPEC 31 (PWA: `offline-banner`, `update-notice`), SPEC 33 (controles por gestos)
 >
@@ -166,30 +166,30 @@ Extensión: otra plataforma o modo = media query nueva en el CSS; el servicio no
 
 ## Criterios de aceptación
 
-- [ ] Con `pointer: coarse` en `/juegos/:id/jugar` no se ven el nav ni el pie, en vertical ni en horizontal.
-- [ ] En táctil vertical el HUD ocupa una sola línea con stats y PAUSA; en horizontal no hay barra superior: stats arriba a la izquierda y PAUSA arriba a la derecha.
-- [ ] En táctil no hay botón de pantalla completa y el reproductor entra a pantalla completa solo (al montar o en el primer toque), también tras salir con el gesto del sistema.
-- [ ] Cada juego bloquea su orientación preferida: `portrait` Tetris y Arkanoid, `landscape` Asteroids, Snake y Frogger.
-- [ ] En táctil, el overlay de pausa de los 5 juegos tiene solo REANUDAR, skin, CONTROLES, FIN y SALIR, con la misma rejilla, sobre una capa casi opaca que deja los botones legibles (p. ej. Frogger), y todo funciona.
-- [ ] CONTROLES abierto desde la pausa no reanuda la partida al cerrarse.
-- [ ] A 390×844 el canvas de los 5 juegos es más alto que antes de esta spec y no hay scroll; a 844×390 tampoco hay scroll y el canvas ocupa todo el alto.
-- [ ] El banner SIN CONEXIÓN sigue visible en el reproductor táctil.
-- [ ] El botón de pantalla completa aparece solo en escritorio y solo si `document.fullscreenEnabled`.
-- [ ] Pantalla completa pone `.av-player` a pantalla completa y pide el `orientation` del juego; un fallo del bloqueo no rompe nada.
-- [ ] El texto del botón refleja el estado, también al salir con Esc o el gesto del sistema.
-- [ ] La pausa, el diálogo de controles y el modal de fin se ven dentro de pantalla completa.
-- [ ] Al salir de la ruta se sale de pantalla completa.
-- [ ] En escritorio sin pantalla completa el reproductor es idéntico al actual (salvo el botón nuevo).
-- [ ] `npm run perf` ≥58 FPS con CPU ×6 en los 5 juegos.
-- [ ] `ng build && ng test --watch=false && ng lint` OK.
+- [x] Con `pointer: coarse` en `/juegos/:id/jugar` no se ven el nav ni el pie, en vertical ni en horizontal.
+- [x] En táctil vertical el HUD ocupa una sola línea con stats y PAUSA; en horizontal no hay barra superior: stats arriba a la izquierda y PAUSA arriba a la derecha.
+- [x] En táctil no hay botón de pantalla completa y el reproductor entra a pantalla completa solo (al montar o en el primer toque), también tras salir con el gesto del sistema.
+- [x] Cada juego bloquea su orientación preferida: `portrait` Tetris y Arkanoid, `landscape` Asteroids, Snake y Frogger.
+- [x] En táctil, el overlay de pausa de los 5 juegos tiene solo REANUDAR, skin, CONTROLES, FIN y SALIR, con la misma rejilla, sobre una capa casi opaca que deja los botones legibles (p. ej. Frogger), y todo funciona.
+- [x] CONTROLES abierto desde la pausa no reanuda la partida al cerrarse.
+- [x] A 390×844 el canvas de los 5 juegos es más alto que antes de esta spec y no hay scroll; a 844×390 tampoco hay scroll y el canvas ocupa todo el alto.
+- [x] El banner SIN CONEXIÓN sigue visible en el reproductor táctil.
+- [x] El botón de pantalla completa aparece solo en escritorio y solo si `document.fullscreenEnabled`.
+- [x] Pantalla completa pone `.av-player` a pantalla completa y pide el `orientation` del juego; un fallo del bloqueo no rompe nada.
+- [x] El texto del botón refleja el estado, también al salir con Esc o el gesto del sistema.
+- [x] La pausa, el diálogo de controles y el modal de fin se ven dentro de pantalla completa.
+- [x] Al salir de la ruta se sale de pantalla completa.
+- [x] En escritorio sin pantalla completa el reproductor es idéntico al actual (salvo el botón nuevo).
+- [x] `npm run perf` ≥58 FPS con CPU ×6 en los 5 juegos.
+- [x] `ng build && ng test --watch=false && ng lint` OK.
 
 ### Accesibilidad (WCAG 2.2 AA)
 
-- [ ] PANTALLA COMPLETA (escritorio), PAUSA, REANUDAR, CONTROLES, FIN y SALIR son controles nativos alcanzables con Tab, con nombre visible y objetivo ≥24×24 px en el HUD táctil.
-- [ ] El nombre del botón de pantalla completa cambia con el estado (ENTRAR/SALIR), sin depender solo de un icono.
-- [ ] Al abrir la pausa en táctil el foco va a REANUDAR; el orden es REANUDAR, skin, CONTROLES, FIN, SALIR.
-- [ ] Los textos del HUD de una línea y del overlay usan `--ink`/`--ink-dim` o colores de acento con contraste ≥4.5:1 (no `--ink-faint` en texto nuevo).
-- [ ] A 320 px de ancho el HUD de una línea no se solapa ni corta los botones (reflow 1.4.10).
+- [x] PANTALLA COMPLETA (escritorio), PAUSA, REANUDAR, CONTROLES, FIN y SALIR son controles nativos alcanzables con Tab, con nombre visible y objetivo ≥24×24 px en el HUD táctil.
+- [x] El nombre del botón de pantalla completa cambia con el estado (ENTRAR/SALIR), sin depender solo de un icono.
+- [x] Al abrir la pausa en táctil el foco va a REANUDAR; el orden es REANUDAR, skin, CONTROLES, FIN, SALIR.
+- [x] Los textos del HUD de una línea y del overlay usan `--ink`/`--ink-dim` o colores de acento con contraste ≥4.5:1 (no `--ink-faint` en texto nuevo).
+- [x] A 320 px de ancho el HUD de una línea no se solapa ni corta los botones (reflow 1.4.10).
 
 ## Plan de tests
 
