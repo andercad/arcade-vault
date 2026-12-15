@@ -121,7 +121,7 @@ describe('FullscreenService', () => {
   });
 
   describe('PWA instalada (standalone)', () => {
-    function standaloneSetup(lock = vi.fn(async () => undefined)) {
+    function standaloneSetup(lock: ReturnType<typeof vi.fn> = vi.fn(async () => undefined)) {
       const s = setup({ lock });
       (s.doc.defaultView as unknown as { matchMedia: unknown }).matchMedia = (q: string) => ({
         matches: q.includes('standalone'),
@@ -129,7 +129,7 @@ describe('FullscreenService', () => {
       return { ...s, lock };
     }
 
-    it('enter no pide pantalla completa, solo bloquea la orientación', async () => {
+    it('enter solo bloquea la orientación, sin pantalla completa', async () => {
       const { service, doc, fire, lock } = standaloneSetup();
       const el = fakeElement(doc, fire);
       await service.enter(el, 'landscape');
@@ -137,11 +137,16 @@ describe('FullscreenService', () => {
       expect(lock).toHaveBeenCalledWith('landscape');
     });
 
-    it('keepOn bloquea una vez y no escucha pointerup', () => {
-      const { service, doc, fire, lock } = standaloneSetup();
-      service.keepOn(fakeElement(doc, fire), 'portrait');
-      expect(lock).toHaveBeenCalledWith('portrait');
-      expect(doc.addEventListener).not.toHaveBeenCalledWith('pointerup', expect.anything(), true);
+    it('si el bloqueo falla sin pantalla completa, cae a pantalla completa', async () => {
+      const lock = vi
+        .fn<() => Promise<void>>()
+        .mockRejectedValueOnce(new Error('needs fullscreen'))
+        .mockResolvedValue(undefined);
+      const { service, doc, fire } = standaloneSetup(lock);
+      const el = fakeElement(doc, fire);
+      await service.enter(el, 'landscape');
+      expect(el.requestFullscreen).toHaveBeenCalled();
+      expect(lock).toHaveBeenCalledTimes(2);
     });
   });
 

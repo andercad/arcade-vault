@@ -45,13 +45,20 @@ export class FullscreenService {
    * @param orientation Orientación a bloquear; si el navegador no puede, se ignora.
    */
   async enter(el: HTMLElement, orientation: LockOrientation): Promise<void> {
-    // PWA instalada: ya no hay barra del navegador, y evitamos su aviso de pantalla completa.
-    if (!this.standalone()) {
+    // PWA instalada: sin barra del navegador basta con bloquear la orientación (y no sale el aviso
+    // de pantalla completa). Si el navegador no lo permite sin pantalla completa, se pide.
+    if (this.standalone()) {
       try {
-        await el.requestFullscreen();
-      } catch {
+        await this.orientation()?.lock?.(orientation);
         return;
+      } catch {
+        // Cae a pantalla completa.
       }
+    }
+    try {
+      await el.requestFullscreen();
+    } catch {
+      return;
     }
     try {
       await this.orientation()?.lock?.(orientation);
@@ -73,7 +80,6 @@ export class FullscreenService {
       if (!this.document.fullscreenElement) void this.enter(el, orientation);
     };
     tryEnter();
-    if (this.standalone()) return () => undefined; // el bloqueo de orientación ya está puesto
     this.document.addEventListener('pointerup', tryEnter, true);
     return () => this.document.removeEventListener('pointerup', tryEnter, true);
   }
