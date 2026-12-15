@@ -23,6 +23,8 @@ function fakeDefinition(id: string, width = 400, height = 300) {
     width,
     height,
     aria: `Juego ${id}`,
+    touchGestures: { scheme: 'pointer' },
+    controlsHelp: { keyboard: [], touch: [] },
     create: (_canvas, cb) => {
       callbacks.push(cb);
       const engine: FakeEngine = {
