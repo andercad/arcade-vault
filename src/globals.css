@@ -1905,6 +1905,11 @@ a {
   .hud-stat .v {
     font-size: 15px;
   }
+  /* El nombre (hasta 10 caracteres) ha de caber entero en el margen lateral, fuera del juego */
+  .hud-stat:first-child .v {
+    font-size: 11px;
+    letter-spacing: -0.02em;
+  }
   .hud-actions {
     pointer-events: auto;
   }
@@ -2329,6 +2334,16 @@ a {
 @media (max-width: 720px) {
   .podium {
     grid-template-columns: 1fr;
+  }
+  /* En una columna el orden va 1.º, 2.º, 3.º (en escritorio el 1.º va en el centro) */
+  .podium-slot.gold {
+    order: 1;
+  }
+  .podium-slot.silver {
+    order: 2;
+  }
+  .podium-slot.bronze {
+    order: 3;
   }
 }
 .podium-slot {
