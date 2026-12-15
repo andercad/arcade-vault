@@ -224,13 +224,32 @@ describe('TouchSurfaceComponent', () => {
       expect(aims.every((a) => a === null)).toBe(true);
     });
 
-    it('mitad derecha: disparo mientras el dedo está puesto', () => {
+    it('un solo dedo, en cualquier mitad, es el joystick y no dispara', () => {
       const s = setup(JOY);
       s.down(1, RIGHT_X, 300);
+      s.move(1, RIGHT_X, 300 - OFF);
+      expect(aims.at(-1)).toBeCloseTo(-Math.PI / 2);
+      expect(log).toEqual([]);
+    });
+
+    it('segundo dedo en cualquier punto: dispara mientras está puesto', () => {
+      const s = setup(JOY);
+      s.down(1, RIGHT_X, 300);
+      s.down(2, LEFT_X, 300);
       expect(log).toEqual(['↓Space']);
-      s.up(1, RIGHT_X, 300);
+      s.up(2, LEFT_X, 300);
       expect(log).toEqual(['↓Space', '↑Space']);
-      expect(aims).toEqual([]);
+    });
+
+    it('al levantar el joystick, el dedo de disparo pasa a ser joystick y deja de disparar', () => {
+      const s = setup(JOY);
+      s.down(1, LEFT_X, 300);
+      s.down(2, RIGHT_X, 300);
+      s.move(2, RIGHT_X + 5, 300);
+      s.up(1, LEFT_X, 300);
+      expect(log).toEqual(['↓Space', '↑Space']);
+      s.move(2, RIGHT_X + 5, 300 - OFF);
+      expect(aims.at(-1)).toBeCloseTo(-Math.PI / 2);
     });
 
     it('multitáctil: joystick y disparo a la vez', () => {
@@ -245,7 +264,7 @@ describe('TouchSurfaceComponent', () => {
       expect(aims.at(-1)).toBeCloseTo(Math.PI / 2);
     });
 
-    it('un segundo dedo en la mitad izquierda no crea otro joystick', () => {
+    it('un segundo dedo no crea otro joystick', () => {
       const s = setup(JOY);
       s.down(1, LEFT_X, 300);
       aims.length = 0;
@@ -299,7 +318,7 @@ describe('TouchSurfaceComponent', () => {
     it('pointercancel del joystick', () => {
       const s = holdAll();
       s.cancel(1, LEFT_X, 300);
-      expect(released()).toEqual([]);
+      expect(released()).toEqual(['↑Space']); // el dedo de disparo pasa a joystick
       expect(aims.at(-1)).toBeNull();
     });
 
