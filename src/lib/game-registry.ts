@@ -84,8 +84,9 @@ const asteroids: GameDefinition = {
       { input: 'P / Esc', action: 'Pausa' },
     ],
     touch: [
+      { input: 'Toca la pantalla', action: 'Disparar (toca varias veces para ráfaga)' },
       { input: 'Arrastra con un dedo', action: 'La nave gira hacia tu dedo y avanza' },
-      { input: 'Toca con un segundo dedo', action: 'Disparar (mantén para ráfaga)' },
+      { input: 'Segundo dedo mientras arrastras', action: 'Disparar (mantén para ráfaga)' },
     ],
   },
   create: (canvas, cb) => {
