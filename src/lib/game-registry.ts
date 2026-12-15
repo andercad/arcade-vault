@@ -3,7 +3,8 @@ import type {
   GameEngine,
   GameOption,
   GameSnapshot,
-  TouchControls,
+  TouchGestures,
+  ControlsHelp,
 } from '@/lib/game-engine';
 import { createAsteroidsGame } from '@/lib/asteroids/engine';
 import { H as ASTEROIDS_H, W as ASTEROIDS_W } from '@/lib/asteroids/constants';
@@ -38,7 +39,8 @@ export interface GameDefinition {
   height: number;
   aria: string;
   options?: GameOption[];
-  touchControls?: TouchControls; // sin él, no se pinta mando táctil
+  touchGestures: TouchGestures; // esquema táctil (SPEC 33)
+  controlsHelp: ControlsHelp; // contenido del diálogo CONTROLES (SPEC 33)
   create(canvas: HTMLCanvasElement, cb: GameCallbacks): GameEngine;
 }
 
@@ -70,9 +72,24 @@ const asteroids: GameDefinition = {
       appliesOn: 'live',
     },
   ],
-  touchControls: {
-    dpad: { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp' },
-    actions: [{ code: 'Space', label: 'DISPARO' }],
+  touchGestures: {
+    scheme: 'joystick',
+    left: 'ArrowLeft',
+    right: 'ArrowRight',
+    up: 'ArrowUp',
+    fire: 'Space',
+  },
+  controlsHelp: {
+    keyboard: [
+      { input: '← →', action: 'Girar' },
+      { input: '↑', action: 'Empuje' },
+      { input: 'Espacio', action: 'Disparar' },
+      { input: 'P / Esc', action: 'Pausa' },
+    ],
+    touch: [
+      { input: 'Arrastra en la mitad izquierda', action: 'Girar y empuje' },
+      { input: 'Toca la mitad derecha', action: 'Disparar' },
+    ],
   },
   create: (canvas, cb) => {
     const game = createAsteroidsGame(canvas, {
@@ -131,11 +148,27 @@ const tetris: GameDefinition = {
       appliesOn: 'restart',
     },
   ],
-  touchControls: {
-    dpad: { left: 'ArrowLeft', right: 'ArrowRight', down: 'ArrowDown' },
-    actions: [
-      { code: 'ArrowUp', label: 'GIRAR' },
-      { code: 'Space', label: 'BAJAR' },
+  touchGestures: {
+    scheme: 'drag-steps',
+    left: 'ArrowLeft',
+    right: 'ArrowRight',
+    softDrop: 'ArrowDown',
+    hardDrop: 'Space',
+    tap: 'ArrowUp',
+  },
+  controlsHelp: {
+    keyboard: [
+      { input: '← →', action: 'Mover' },
+      { input: '↓', action: 'Bajar' },
+      { input: '↑ / X', action: 'Girar' },
+      { input: 'Espacio', action: 'Caída' },
+      { input: 'P / Esc', action: 'Pausa' },
+    ],
+    touch: [
+      { input: 'Toca', action: 'Girar' },
+      { input: 'Arrastra ← / →', action: 'Mover' },
+      { input: 'Arrastra ↓', action: 'Bajar' },
+      { input: 'Swipe rápido ↓', action: 'Caída' },
     ],
   },
   create: (canvas, cb) => {
@@ -186,9 +219,17 @@ const arkanoid: GameDefinition = {
       appliesOn: 'live',
     },
   ],
-  touchControls: {
-    dpad: { left: 'ArrowLeft', right: 'ArrowRight' },
-    actions: [{ code: 'Space', label: 'LANZAR' }],
+  touchGestures: { scheme: 'pointer' },
+  controlsHelp: {
+    keyboard: [
+      { input: '← → / A D o ratón', action: 'Mover la pala' },
+      { input: 'Espacio / clic', action: 'Lanzar' },
+      { input: 'P / Esc', action: 'Pausa' },
+    ],
+    touch: [
+      { input: 'Arrastra', action: 'Mover la pala' },
+      { input: 'Toca', action: 'Lanzar' },
+    ],
   },
   create: (canvas, cb) => {
     const game = createArkanoidGame(canvas, {
@@ -237,14 +278,16 @@ const snake: GameDefinition = {
       appliesOn: 'live',
     },
   ],
-  touchControls: {
-    dpad: {
-      up: 'ArrowUp',
-      down: 'ArrowDown',
-      left: 'ArrowLeft',
-      right: 'ArrowRight',
-    },
-    actions: [],
+  touchGestures: {
+    scheme: 'swipe',
+    swipe: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' },
+  },
+  controlsHelp: {
+    keyboard: [
+      { input: 'Flechas / WASD', action: 'Dirección' },
+      { input: 'P / Esc', action: 'Pausa' },
+    ],
+    touch: [{ input: 'Swipe', action: 'Cambiar dirección (encadenable)' }],
   },
   create: (canvas, cb) => {
     const game = createSnakeGame(canvas, {
@@ -293,14 +336,20 @@ const frogger: GameDefinition = {
       appliesOn: 'live',
     },
   ],
-  touchControls: {
-    dpad: {
-      up: 'ArrowUp',
-      down: 'ArrowDown',
-      left: 'ArrowLeft',
-      right: 'ArrowRight',
-    },
-    actions: [],
+  touchGestures: {
+    scheme: 'swipe',
+    swipe: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' },
+    tap: 'ArrowUp',
+  },
+  controlsHelp: {
+    keyboard: [
+      { input: 'Flechas / WASD', action: 'Saltar' },
+      { input: 'P / Esc', action: 'Pausa' },
+    ],
+    touch: [
+      { input: 'Swipe', action: 'Saltar' },
+      { input: 'Toca', action: 'Saltar arriba' },
+    ],
   },
   create: (canvas, cb) => {
     const game = createFroggerGame(canvas, {

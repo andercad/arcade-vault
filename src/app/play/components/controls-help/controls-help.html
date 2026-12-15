@@ -1,0 +1,31 @@
+<ng-template #list let-title let-hints="hints">
+  <section class="help-section">
+    <h3>{{ title }}</h3>
+    <ul>
+      @for (hint of hints; track hint.input) {
+        <li>
+          <kbd>{{ hint.input }}</kbd>
+          <span>{{ hint.action }}</span>
+        </li>
+      }
+    </ul>
+  </section>
+</ng-template>
+
+<dialog #dialog class="help-dialog" aria-labelledby="controls-help-title" (close)="onClose()">
+  <h2 id="controls-help-title">CONTROLES</h2>
+  @if (coarse()) {
+    <ng-container *ngTemplateOutlet="list; context: { $implicit: 'Táctil', hints: help().touch }" />
+    <ng-container
+      *ngTemplateOutlet="list; context: { $implicit: 'Teclado', hints: help().keyboard }"
+    />
+  } @else {
+    <ng-container
+      *ngTemplateOutlet="list; context: { $implicit: 'Teclado', hints: help().keyboard }"
+    />
+    <ng-container *ngTemplateOutlet="list; context: { $implicit: 'Táctil', hints: help().touch }" />
+  }
+  <form method="dialog">
+    <button type="submit" class="btn" autofocus>ENTENDIDO</button>
+  </form>
+</dialog>

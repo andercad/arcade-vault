@@ -10,6 +10,7 @@ import { NetworkStatusService } from '@shared/services/network-status.service';
 import { PendingScoreStore } from '@shared/services/pending-score.store';
 import { ScoresService } from '@shared/services/scores.service';
 import { SessionService } from '@shared/services/session.service';
+import { CoarsePointerService } from '../../services/coarse-pointer';
 import { GameCanvasComponent } from '../game-canvas/game-canvas';
 import { GamePlayerComponent } from './game-player';
 
@@ -18,6 +19,7 @@ const submitScore = vi.fn<(id: string, score: number) => Observable<void>>();
 const savePending = vi.fn();
 const network = { online: signal(true) };
 const session = { user: signal<SessionUser | null>(null), loading: signal(false) };
+const coarse = signal(false);
 const USER: SessionUser = { id: 'u1', name: 'ANDER', avatarUrl: null, hasPassword: true };
 
 /** Canvas falso: jsdom no tiene canvas 2D, y aquí solo importa la API del reproductor. */
@@ -47,6 +49,16 @@ const game = (id: string): Game => ({ id, title: id.toUpperCase() }) as Game;
 
 describe('GamePlayerComponent', () => {
   beforeEach(() => {
+    localStorage.clear();
+    coarse.set(false);
+    // jsdom no implementa el <dialog> modal: se simula open y el evento close.
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+      this.removeAttribute('open');
+      this.dispatchEvent(new Event('close'));
+    };
     calls.length = 0;
     savePending.mockReset();
     submitScore.mockReset().mockReturnValue(of(undefined));
@@ -64,6 +76,7 @@ describe('GamePlayerComponent', () => {
         { provide: ScoresService, useValue: { submitScore } },
         { provide: PendingScoreStore, useValue: { save: savePending } },
         { provide: NetworkStatusService, useValue: network },
+        { provide: CoarsePointerService, useValue: { coarse } },
       ],
     });
   });
@@ -183,16 +196,115 @@ describe('GamePlayerComponent', () => {
     expect(el.querySelector('.modal-bd')).toBeNull();
   });
 
-  it('mando táctil con los controles del registro, desactivado en pausa y al terminar', () => {
-    const { el, emit, finish } = setup();
-    const pad = () => el.querySelector<HTMLButtonElement>('.gp button.dp-left')!;
-    expect(pad().disabled).toBe(false);
-    emit({ status: 'paused' });
-    expect(pad().disabled).toBe(true);
-    emit({ status: 'playing' });
-    expect(pad().disabled).toBe(false);
-    finish(1);
-    expect(pad().disabled).toBe(true);
+  describe('capa de gestos táctiles', () => {
+    const surface = (el: HTMLElement) => el.querySelector('app-touch-surface');
+
+    it('en escritorio no se pinta la capa táctil', () => {
+      const { el } = setup('snake');
+      expect(surface(el)).toBeNull();
+    });
+
+    it('con puntero táctil se pinta dentro de .crt-screen, desactivada solo en pausa y al terminar', () => {
+      coarse.set(true);
+      const { el, emit, finish } = setup('snake');
+      const layer = () => surface(el)!;
+      expect(layer().closest('.crt-screen')).toBeTruthy();
+      expect(layer().classList.contains('is-disabled')).toBe(false);
+      emit({ status: 'paused' });
+      expect(layer().classList.contains('is-disabled')).toBe(true);
+      emit({ status: 'playing' });
+      expect(layer().classList.contains('is-disabled')).toBe(false);
+      finish(1);
+      expect(layer().classList.contains('is-disabled')).toBe(true);
+    });
+
+    it('el esquema pointer (Arkanoid) no usa la capa', () => {
+      coarse.set(true);
+      expect(surface(setup('arkanoid').el)).toBeNull();
+    });
+  });
+
+  describe('ayuda de controles', () => {
+    const dialog = (el: HTMLElement) => el.querySelector('dialog')!;
+
+    it('CONTROLES abre el diálogo del juego y pausa la partida', () => {
+      const { el, click } = setup('snake');
+      expect(dialog(el).hasAttribute('open')).toBe(false);
+      click('CONTROLES');
+      expect(dialog(el).hasAttribute('open')).toBe(true);
+      expect(calls).toEqual(['pause']);
+      expect(dialog(el).textContent).toContain('Flechas / WASD');
+    });
+
+    it('cerrar la ayuda reanuda si la pausó ella', () => {
+      const { el, click } = setup();
+      click('CONTROLES');
+      dialog(el).close();
+      expect(calls).toEqual(['pause', 'resume']);
+    });
+
+    it('no reanuda si la partida ya estaba pausada', () => {
+      const { el, emit, click } = setup();
+      emit({ status: 'paused' });
+      click('CONTROLES');
+      dialog(el).close();
+      expect(calls).toEqual([]);
+    });
+
+    it('con la partida terminada no pausa ni reanuda', () => {
+      const { el, finish, click } = setup();
+      finish(1);
+      click('CONTROLES');
+      expect(dialog(el).hasAttribute('open')).toBe(true);
+      dialog(el).close();
+      expect(calls).toEqual([]);
+    });
+
+    it('cerrar dos veces no reanuda dos veces', () => {
+      const { el, click } = setup();
+      click('CONTROLES');
+      dialog(el).close();
+      click('CONTROLES');
+      dialog(el).close();
+      expect(calls).toEqual(['pause', 'resume', 'pause', 'resume']);
+    });
+
+    it('en táctil se abre sola la primera vez y marca el juego como visto', () => {
+      coarse.set(true);
+      const { el } = setup('snake');
+      expect(dialog(el).hasAttribute('open')).toBe(true);
+      expect(calls).toEqual(['pause']);
+      expect(localStorage.getItem('av:controls-seen:snake')).toBe('1');
+    });
+
+    it('no vuelve a abrirse sola tras recargar ni en otro juego ya visto', () => {
+      coarse.set(true);
+      localStorage.setItem('av:controls-seen:snake', '1');
+      const { el } = setup('snake');
+      expect(dialog(el).hasAttribute('open')).toBe(false);
+      expect(calls).toEqual([]);
+      expect(localStorage.getItem('av:controls-seen:tetris')).toBeNull();
+    });
+
+    it('en escritorio no se abre sola', () => {
+      const { el } = setup('snake');
+      expect(dialog(el).hasAttribute('open')).toBe(false);
+      expect(localStorage.getItem('av:controls-seen:snake')).toBeNull();
+    });
+
+    it('un localStorage que lanza no rompe la apertura automática', () => {
+      coarse.set(true);
+      const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('denied');
+      });
+      const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('denied');
+      });
+      const { el } = setup('snake');
+      expect(dialog(el).hasAttribute('open')).toBe(true);
+      get.mockRestore();
+      set.mockRestore();
+    });
   });
 
   it('al cambiar de juego el estado queda limpio (snapshot, fin y opciones)', () => {

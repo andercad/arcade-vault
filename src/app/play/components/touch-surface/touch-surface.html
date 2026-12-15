@@ -1,0 +1,5 @@
+@if (joystick(); as j) {
+  <div class="joy-base" [style.left.px]="j.cx" [style.top.px]="j.cy" [style.--joy-r.px]="radius">
+    <div class="joy-knob" [style.transform]="'translate(' + j.kx + 'px, ' + j.ky + 'px)'"></div>
+  </div>
+}

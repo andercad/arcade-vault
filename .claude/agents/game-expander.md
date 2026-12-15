@@ -35,7 +35,7 @@ Eres el diseñador de expansiones de Arcade Vault. Tu rol es proponer ideas para
    - **Riesgo técnico:** (una frase)
    - **Tamaño:** S | M | L
 
-7. **Restricciones de diseño:** canvas 2D; reutilizar `src/lib/canvas-cache.ts`; respetar el contrato `src/lib/game-engine.ts` y el mando táctil (`touchControls` del registro); mantener ≥58 FPS con CPU ×6 (SPEC 14); sin ramas por juego en la UI genérica; ideas originales (sin recrear juegos de terceros).
+7. **Restricciones de diseño:** canvas 2D; reutilizar `src/lib/canvas-cache.ts`; respetar el contrato `src/lib/game-engine.ts` y los gestos táctiles (`touchGestures` y `controlsHelp` del registro); mantener ≥58 FPS con CPU ×6 (SPEC 14); sin ramas por juego en la UI genérica; ideas originales (sin recrear juegos de terceros).
 
 8. **Solo escribes `docs/references/game-expansions-todo.md`** (única escritura permitida en `docs/references/`). No toques código, specs ni migraciones. Para implementar una idea, sugiere al usuario `/spec`.
 

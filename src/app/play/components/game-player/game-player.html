@@ -37,6 +37,7 @@
         {{ paused() ? 'REANUDAR' : 'PAUSA' }}
       </button>
       <button type="button" class="btn magenta" (click)="finish()">FIN</button>
+      <button type="button" class="btn" (click)="openControls()">CONTROLES</button>
       <a [routerLink]="['/juegos', game().id]" class="btn ghost">SALIR</a>
     </div>
   </div>
@@ -49,6 +50,12 @@
         (stateChange)="snap.set($event)"
         (gameOver)="onGameOver($event)"
       />
+      @if (showTouchSurface()) {
+        <app-touch-surface
+          [gestures]="definition().touchGestures"
+          [disabled]="paused() || over()"
+        />
+      }
       @if (paused()) {
         <div class="crt-content pause-overlay">
           <div>
@@ -73,9 +80,12 @@
     </div>
   </div>
 
-  @if (definition().touchControls; as tc) {
-    <app-touch-controls [controls]="tc" [disabled]="paused() || over()" />
-  }
+  <app-controls-help
+    #help
+    [help]="definition().controlsHelp"
+    [coarse]="coarsePointer.coarse()"
+    (closed)="onControlsClosed()"
+  />
 
   @if (over()) {
     <div class="modal-bd">

@@ -104,7 +104,7 @@ Solo escribes specs en `docs/specs/game-jam/`. No tocas código, migraciones, `d
    - Cada spec debe ser autocontenido y ejecutable por `/spec-impl` sin más contexto
    - No inventar dependencias ni archivos fuera de la arquitectura anterior
    - Si el tema sugiere una mecánica ya implementada (Asteroids, Tetris, Arkanoid, Snake), variar la mecánica o elegir un género diferente
-   - "Fuera de alcance" siempre incluye: controles táctiles/mobile, Neon Auth, cambios de esquema en `games`/`scores`, tests automatizados
+   - "Fuera de alcance" siempre incluye: esquemas de gestos nuevos (los `touchGestures` y `controlsHelp` del juego SÍ entran en la spec core, SPEC 33), Neon Auth, cambios de esquema en `games`/`scores`, tests automatizados
    - El número de vidas debe estar justificado en Decisiones (sin vidas = mecánica clásica de una sola oportunidad; N vidas = mecánica original). Si hay vidas, van en `hud` como item `lives`, y el snapshot con 0 vidas precede a `onGameOver`
    - Cada spec incluye `Riesgos` y `Qué no está en esta spec`
 

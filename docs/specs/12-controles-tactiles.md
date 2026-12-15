@@ -1,6 +1,7 @@
 # SPEC 12 — Controles táctiles para jugar en móvil
 
-> **Estado:** Implementado
+> **Estado:** ⚪ Obsoleto
+> **Nota:** Sustituida por la SPEC 33.
 > **Histórica:** describe la app Next.js, retirada en la SPEC 29; se conserva como referencia de decisiones y ya no refleja el código.
 > **Depende de:** SPEC 07 (registro genérico de juegos), SPEC 10 (HUD del reproductor), SPEC 11 (reset del reproductor)
 > **Fecha:** 2026-11-17
