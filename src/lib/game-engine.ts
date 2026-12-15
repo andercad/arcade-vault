@@ -38,6 +38,12 @@ export interface GameOption {
 
 export type TouchDirection = 'up' | 'down' | 'left' | 'right';
 
+/**
+ * Evento de `window` del joystick de apuntado (Asteroids). `detail` = ángulo objetivo en radianes
+ * (0 = derecha, π/2 = abajo, como el canvas) o `null` al soltar el dedo.
+ */
+export const AIM_EVENT = 'arcade:aim';
+
 /** Esquema táctil del juego; la capa `touch-surface` lo traduce a teclas virtuales. */
 export type TouchGestures =
   | { scheme: 'swipe'; swipe: Partial<Record<TouchDirection, string>>; tap?: string } // Snake, Frogger
@@ -49,7 +55,7 @@ export type TouchGestures =
       hardDrop: string;
       tap: string;
     } // Tetris
-  | { scheme: 'joystick'; left: string; right: string; up: string; fire: string } // Asteroids
+  | { scheme: 'joystick'; fire: string } // Asteroids: el joystick emite AIM_EVENT (ángulo objetivo)
   | { scheme: 'pointer' }; // Arkanoid: el motor lee pointer events del canvas
 
 /** Una línea de la ayuda de controles. */

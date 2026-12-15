@@ -74,9 +74,6 @@ const asteroids: GameDefinition = {
   ],
   touchGestures: {
     scheme: 'joystick',
-    left: 'ArrowLeft',
-    right: 'ArrowRight',
-    up: 'ArrowUp',
     fire: 'Space',
   },
   controlsHelp: {
@@ -87,7 +84,7 @@ const asteroids: GameDefinition = {
       { input: 'P / Esc', action: 'Pausa' },
     ],
     touch: [
-      { input: 'Arrastra en la mitad izquierda', action: 'Girar y empuje' },
+      { input: 'Arrastra en la mitad izquierda', action: 'La nave gira hacia tu dedo y avanza' },
       { input: 'Toca la mitad derecha', action: 'Disparar' },
     ],
   },

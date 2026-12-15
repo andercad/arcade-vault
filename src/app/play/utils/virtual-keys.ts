@@ -1,3 +1,5 @@
+import { AIM_EVENT } from '@/lib/game-engine';
+
 /**
  * Emite un `KeyboardEvent` sintético en `window`, el mismo canal que leen los motores.
  * @param type `keydown` o `keyup`.
@@ -6,6 +8,14 @@
 export function emitKey(type: 'keydown' | 'keyup', code: string): void {
   const key = code === 'Space' ? ' ' : code;
   window.dispatchEvent(new KeyboardEvent(type, { code, key, bubbles: true, cancelable: true }));
+}
+
+/**
+ * Emite `AIM_EVENT` en `window` con el ángulo objetivo del joystick de apuntado.
+ * @param angle radianes (0 = derecha, π/2 = abajo) o `null` para soltar.
+ */
+export function emitAim(angle: number | null): void {
+  window.dispatchEvent(new CustomEvent<number | null>(AIM_EVENT, { detail: angle }));
 }
 
 /** Teclas virtuales mantenidas: evita repetir `keydown` y permite soltarlas todas. */

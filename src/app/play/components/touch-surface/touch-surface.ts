@@ -15,9 +15,9 @@ import {
   dragSteps,
   isFlick,
   isTap,
-  joystickKeys,
+  joystickAim,
 } from '../../utils/gestures';
-import { HeldKeys } from '../../utils/virtual-keys';
+import { HeldKeys, emitAim } from '../../utils/virtual-keys';
 
 /** Gesto en curso de un puntero (dedo). */
 interface Track {
@@ -102,6 +102,7 @@ export class TouchSurfaceComponent {
   cancelAll(): void {
     this.tracks.clear();
     this.keys.releaseAll();
+    if (this.joystick()) emitAim(null);
     this.joystick.set(null);
   }
 
@@ -127,7 +128,7 @@ export class TouchSurfaceComponent {
     });
     if (g.scheme !== 'joystick') return;
     if (role === 'fire') this.keys.press(g.fire);
-    else this.moveJoystick(g, this.tracks.get(e.pointerId)!, e);
+    else this.moveJoystick(this.tracks.get(e.pointerId)!, e);
   }
 
   /** Movimiento de un gesto en curso. */
@@ -137,7 +138,7 @@ export class TouchSurfaceComponent {
     const g = this.gestures();
     if (g.scheme === 'swipe') this.moveSwipe(g, track, e);
     else if (g.scheme === 'drag-steps') this.moveDrag(g, track, e);
-    else if (g.scheme === 'joystick' && track.role === 'joystick') this.moveJoystick(g, track, e);
+    else if (g.scheme === 'joystick' && track.role === 'joystick') this.moveJoystick(track, e);
   }
 
   /** Fin (`commit`) o cancelación de un gesto. */
@@ -151,7 +152,7 @@ export class TouchSurfaceComponent {
     const dt = e.timeStamp - track.startT;
     if (g.scheme === 'joystick') {
       if (track.role === 'fire') this.keys.release(g.fire);
-      else this.releaseJoystick(g);
+      else this.releaseJoystick();
     } else if (commit && g.scheme === 'swipe') {
       if (g.tap && isTap(dx, dy, dt)) this.keys.tap(g.tap);
     } else if (commit && g.scheme === 'drag-steps') {
@@ -202,17 +203,10 @@ export class TouchSurfaceComponent {
     for (let i = 0; i < y.steps; i++) this.keys.tap(g.softDrop);
   }
 
-  private moveJoystick(
-    g: Extract<TouchGestures, { scheme: 'joystick' }>,
-    t: Track,
-    e: PointerEvent,
-  ) {
+  private moveJoystick(t: Track, e: PointerEvent) {
     const dx = e.clientX - t.originX;
     const dy = e.clientY - t.originY;
-    const on = joystickKeys(dx, dy);
-    this.setKey(g.left, on.left);
-    this.setKey(g.right, on.right);
-    this.setKey(g.up, on.up);
+    emitAim(joystickAim(dx, dy));
     const rect = this.host.nativeElement.getBoundingClientRect();
     const len = Math.hypot(dx, dy);
     const k = len > JOY_RADIUS_PX ? JOY_RADIUS_PX / len : 1;
@@ -224,15 +218,8 @@ export class TouchSurfaceComponent {
     });
   }
 
-  private releaseJoystick(g: Extract<TouchGestures, { scheme: 'joystick' }>) {
-    this.keys.release(g.left);
-    this.keys.release(g.right);
-    this.keys.release(g.up);
+  private releaseJoystick() {
+    emitAim(null);
     this.joystick.set(null);
-  }
-
-  private setKey(code: string, pressed: boolean) {
-    if (pressed) this.keys.press(code);
-    else this.keys.release(code);
   }
 }
