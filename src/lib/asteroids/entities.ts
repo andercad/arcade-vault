@@ -163,9 +163,13 @@ export class Ship {
     this.dead = false;
   }
 
+  /** Último ángulo de apuntado recibido y objetivo acumulado (sin normalizar). */
+  private aimLast: number | null = null;
+  private aimTarget = 0;
+
   /**
-   * @param aim ángulo objetivo del joystick táctil (rad) o `null`. Con `aim` la nave gira por el
-   * camino corto hacia él y empuja cuando está alineada (< 60°); si no, manda el teclado.
+   * @param aim ángulo objetivo del joystick táctil (rad) o `null`. Con `aim` la nave gira en el
+   * sentido en que se mueve el dedo y empuja cuando está alineada (< 60°); si no, manda el teclado.
    */
   update(dt: number, keys: Keys, aim: number | null = null) {
     if (this.dead) return;
@@ -181,8 +185,18 @@ export class Ship {
     if (keys['ArrowRight']) this.angle += ROT * dt;
 
     this.thrusting = !!keys['ArrowUp'];
-    if (aim !== null) {
-      const diff = Math.atan2(Math.sin(aim - this.angle), Math.cos(aim - this.angle));
+    if (aim === null) {
+      this.aimLast = null;
+    } else {
+      // El objetivo sigue el sentido real del dedo (no el camino corto al ángulo absoluto): un
+      // círculo a la derecha gira siempre a la derecha. Solo un toque nuevo elige el camino corto.
+      const wrapPi = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+      if (this.aimLast === null) this.aimTarget = this.angle + wrapPi(aim - this.angle);
+      else this.aimTarget += wrapPi(aim - this.aimLast);
+      this.aimLast = aim;
+      // Retraso máximo de media vuelta: al parar el dedo la nave no sigue dando vueltas.
+      const diff = Math.max(-Math.PI, Math.min(Math.PI, this.aimTarget - this.angle));
+      this.aimTarget = this.angle + diff;
       const step = AIM_ROT * dt;
       this.angle += Math.abs(diff) <= step ? diff : Math.sign(diff) * step;
       this.thrusting = this.thrusting || Math.abs(diff) < AIM_THRUST_CONE;
