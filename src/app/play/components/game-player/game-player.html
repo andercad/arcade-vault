@@ -67,10 +67,19 @@
       @if (showTouchSurface()) {
         <app-touch-surface
           [gestures]="definition().touchGestures"
-          [disabled]="paused() || over()"
+          [disabled]="paused() || over() || waiting()"
         />
       }
-      @if (paused()) {
+      @if (waiting()) {
+        <button type="button" class="crt-content start-overlay" (click)="begin()">
+          <span>
+            <span class="pixel neon-yellow pause-title">PREPÁRATE</span>
+            <span class="mono pause-hint start-hint">
+              {{ coarsePointer.coarse() ? 'TOCA LA PANTALLA' : 'HAZ CLIC' }} PARA EMPEZAR
+            </span>
+          </span>
+        </button>
+      } @else if (paused()) {
         <div class="crt-content pause-overlay">
           <div>
             <div class="pixel neon-yellow pause-title">EN PAUSA</div>

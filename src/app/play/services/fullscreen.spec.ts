@@ -112,12 +112,37 @@ describe('FullscreenService', () => {
     expect(service.active()).toBe(false);
   });
 
-  it('exit sin fullscreenElement no llama a nada', async () => {
+  it('exit sin fullscreenElement solo libera la orientación', async () => {
     const unlock = vi.fn();
     const { service, doc } = setup({ unlock });
     await service.exit();
     expect(doc.exitFullscreen).not.toHaveBeenCalled();
-    expect(unlock).not.toHaveBeenCalled();
+    expect(unlock).toHaveBeenCalled();
+  });
+
+  describe('PWA instalada (standalone)', () => {
+    function standaloneSetup(lock = vi.fn(async () => undefined)) {
+      const s = setup({ lock });
+      (s.doc.defaultView as unknown as { matchMedia: unknown }).matchMedia = (q: string) => ({
+        matches: q.includes('standalone'),
+      });
+      return { ...s, lock };
+    }
+
+    it('enter no pide pantalla completa, solo bloquea la orientación', async () => {
+      const { service, doc, fire, lock } = standaloneSetup();
+      const el = fakeElement(doc, fire);
+      await service.enter(el, 'landscape');
+      expect(el.requestFullscreen).not.toHaveBeenCalled();
+      expect(lock).toHaveBeenCalledWith('landscape');
+    });
+
+    it('keepOn bloquea una vez y no escucha pointerup', () => {
+      const { service, doc, fire, lock } = standaloneSetup();
+      service.keepOn(fakeElement(doc, fire), 'portrait');
+      expect(lock).toHaveBeenCalledWith('portrait');
+      expect(doc.addEventListener).not.toHaveBeenCalledWith('pointerup', expect.anything(), true);
+    });
   });
 
   describe('keepOn', () => {

@@ -94,6 +94,14 @@ export class GamePlayerComponent {
     source: () => this.game().id,
     computation: () => false,
   });
+  /**
+   * La partida espera un toque/clic antes de arrancar (en táctil, pantalla completa y giro
+   * ocurren con ese toque, no con la partida en marcha). Vuelve a `true` al cambiar de juego.
+   */
+  protected readonly waiting = linkedSignal<string, boolean>({
+    source: () => this.game().id,
+    computation: () => true,
+  });
   /** Puntuación con la que terminó la última partida (la que se guarda o reintenta). */
   protected readonly finalScore = linkedSignal<string, number>({
     source: () => this.game().id,
@@ -148,6 +156,10 @@ export class GamePlayerComponent {
       const orientation = this.orientation();
       onCleanup(untracked(() => this.fullscreen.keepOn(el, orientation)));
     });
+    // Táctil: el motor arranca solo; se pausa hasta el primer toque (`begin`).
+    afterRenderEffect(() => {
+      if (this.waiting() && this.snap().status === 'playing') this.canvas().pause();
+    });
     // Táctil: al abrir la pausa el foco va a REANUDAR (el menú sustituye a los botones del HUD).
     afterRenderEffect(() => {
       if (this.paused()) this.resumeButton()?.nativeElement.focus();
@@ -168,6 +180,17 @@ export class GamePlayerComponent {
   // ========== Public methods ==========
   protected formatScore(n: number): string {
     return n.toLocaleString('es-ES');
+  }
+
+  /** Primer toque: entra a pantalla completa/orientación y, una vez asentada, arranca la partida. */
+  protected async begin(): Promise<void> {
+    if (!this.waiting()) return;
+    this.waiting.set(false);
+    if (this.coarsePointer.coarse() && this.fullscreen.supported() && !this.fullscreen.active()) {
+      await this.fullscreen.enter(this.playerEl().nativeElement, this.orientation());
+      await new Promise((r) => setTimeout(r, 700)); // deja terminar el giro de pantalla
+    }
+    this.canvas().resume();
   }
 
   protected togglePause(): void {
