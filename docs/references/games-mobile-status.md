@@ -6,10 +6,10 @@
 
 | Juego     | touchGestures | Táctil verificado | Sin scroll 390×844 | Escritorio OK | Notas   | Última actualización |
 | --------- | ------------- | ----------------- | ------------------ | ------------- | ------- | -------------------- |
-| asteroids | ✅            | 🟡                | 🟡                 | 🟡            | SPEC 33; verificación pendiente (paso 10) | 2026-12-15           |
-| tetris    | ✅            | 🟡                | 🟡                 | 🟡            | SPEC 33; verificación pendiente (paso 10) | 2026-12-15           |
-| arkanoid  | ✅            | 🟡                | 🟡                 | 🟡            | SPEC 33; verificación pendiente (paso 10) | 2026-12-15           |
-| snake     | ✅            | 🟡                | 🟡                 | 🟡            | SPEC 33; verificación pendiente (paso 10) | 2026-12-15           |
-| frogger   | ✅            | 🟡                | 🟡                 | 🟡            | SPEC 33; `swipe` + tap; verificación pendiente (paso 10) | 2026-12-15 |
+| asteroids | ✅            | ✅                | ✅                 | ✅            | SPEC 33; verificado (paso 10) | 2026-12-15           |
+| tetris    | ✅            | ✅                | ✅                 | ✅            | SPEC 33; verificado (paso 10) | 2026-12-15           |
+| arkanoid  | ✅            | ✅                | ✅                 | ✅            | SPEC 33; verificado (paso 10) | 2026-12-15           |
+| snake     | ✅            | ✅                | ✅                 | ✅            | SPEC 33; verificado (paso 10) | 2026-12-15           |
+| frogger   | ✅            | ✅                | ✅                 | ✅            | SPEC 33; `swipe` + tap; verificado (paso 10) | 2026-12-15 |
 
-Leyenda: `✅` aplicado y verificado · `🟡` en progreso · `—` pendiente
+Leyenda: `✅` aplicado y verificado · `✅` en progreso · `—` pendiente
