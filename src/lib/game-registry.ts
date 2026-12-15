@@ -3,7 +3,6 @@ import type {
   GameEngine,
   GameOption,
   GameSnapshot,
-  TouchControls,
   TouchGestures,
   ControlsHelp,
 } from '@/lib/game-engine';
@@ -40,7 +39,6 @@ export interface GameDefinition {
   height: number;
   aria: string;
   options?: GameOption[];
-  touchControls?: TouchControls; // sin él, no se pinta mando táctil (se retira en el paso 6, SPEC 33)
   touchGestures: TouchGestures; // esquema táctil (SPEC 33)
   controlsHelp: ControlsHelp; // contenido del diálogo CONTROLES (SPEC 33)
   create(canvas: HTMLCanvasElement, cb: GameCallbacks): GameEngine;
@@ -74,10 +72,6 @@ const asteroids: GameDefinition = {
       appliesOn: 'live',
     },
   ],
-  touchControls: {
-    dpad: { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp' },
-    actions: [{ code: 'Space', label: 'DISPARO' }],
-  },
   touchGestures: {
     scheme: 'joystick',
     left: 'ArrowLeft',
@@ -154,13 +148,6 @@ const tetris: GameDefinition = {
       appliesOn: 'restart',
     },
   ],
-  touchControls: {
-    dpad: { left: 'ArrowLeft', right: 'ArrowRight', down: 'ArrowDown' },
-    actions: [
-      { code: 'ArrowUp', label: 'GIRAR' },
-      { code: 'Space', label: 'BAJAR' },
-    ],
-  },
   touchGestures: {
     scheme: 'drag-steps',
     left: 'ArrowLeft',
@@ -232,10 +219,6 @@ const arkanoid: GameDefinition = {
       appliesOn: 'live',
     },
   ],
-  touchControls: {
-    dpad: { left: 'ArrowLeft', right: 'ArrowRight' },
-    actions: [{ code: 'Space', label: 'LANZAR' }],
-  },
   touchGestures: { scheme: 'pointer' },
   controlsHelp: {
     keyboard: [
@@ -295,15 +278,6 @@ const snake: GameDefinition = {
       appliesOn: 'live',
     },
   ],
-  touchControls: {
-    dpad: {
-      up: 'ArrowUp',
-      down: 'ArrowDown',
-      left: 'ArrowLeft',
-      right: 'ArrowRight',
-    },
-    actions: [],
-  },
   touchGestures: {
     scheme: 'swipe',
     swipe: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' },
@@ -362,15 +336,6 @@ const frogger: GameDefinition = {
       appliesOn: 'live',
     },
   ],
-  touchControls: {
-    dpad: {
-      up: 'ArrowUp',
-      down: 'ArrowDown',
-      left: 'ArrowLeft',
-      right: 'ArrowRight',
-    },
-    actions: [],
-  },
   touchGestures: {
     scheme: 'swipe',
     swipe: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' },

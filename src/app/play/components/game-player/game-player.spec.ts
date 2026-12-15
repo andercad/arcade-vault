@@ -10,6 +10,7 @@ import { NetworkStatusService } from '@shared/services/network-status.service';
 import { PendingScoreStore } from '@shared/services/pending-score.store';
 import { ScoresService } from '@shared/services/scores.service';
 import { SessionService } from '@shared/services/session.service';
+import { CoarsePointerService } from '../../services/coarse-pointer';
 import { GameCanvasComponent } from '../game-canvas/game-canvas';
 import { GamePlayerComponent } from './game-player';
 
@@ -18,6 +19,7 @@ const submitScore = vi.fn<(id: string, score: number) => Observable<void>>();
 const savePending = vi.fn();
 const network = { online: signal(true) };
 const session = { user: signal<SessionUser | null>(null), loading: signal(false) };
+const coarse = signal(false);
 const USER: SessionUser = { id: 'u1', name: 'ANDER', avatarUrl: null, hasPassword: true };
 
 /** Canvas falso: jsdom no tiene canvas 2D, y aquí solo importa la API del reproductor. */
@@ -64,6 +66,7 @@ describe('GamePlayerComponent', () => {
         { provide: ScoresService, useValue: { submitScore } },
         { provide: PendingScoreStore, useValue: { save: savePending } },
         { provide: NetworkStatusService, useValue: network },
+        { provide: CoarsePointerService, useValue: { coarse } },
       ],
     });
   });
@@ -183,16 +186,32 @@ describe('GamePlayerComponent', () => {
     expect(el.querySelector('.modal-bd')).toBeNull();
   });
 
-  it('mando táctil con los controles del registro, desactivado en pausa y al terminar', () => {
-    const { el, emit, finish } = setup();
-    const pad = () => el.querySelector<HTMLButtonElement>('.gp button.dp-left')!;
-    expect(pad().disabled).toBe(false);
-    emit({ status: 'paused' });
-    expect(pad().disabled).toBe(true);
-    emit({ status: 'playing' });
-    expect(pad().disabled).toBe(false);
-    finish(1);
-    expect(pad().disabled).toBe(true);
+  describe('capa de gestos táctiles', () => {
+    const surface = (el: HTMLElement) => el.querySelector('app-touch-surface');
+
+    it('en escritorio no se pinta la capa táctil', () => {
+      const { el } = setup('snake');
+      expect(surface(el)).toBeNull();
+    });
+
+    it('con puntero táctil se pinta dentro de .crt-screen, desactivada solo en pausa y al terminar', () => {
+      coarse.set(true);
+      const { el, emit, finish } = setup('snake');
+      const layer = () => surface(el)!;
+      expect(layer().closest('.crt-screen')).toBeTruthy();
+      expect(layer().classList.contains('is-disabled')).toBe(false);
+      emit({ status: 'paused' });
+      expect(layer().classList.contains('is-disabled')).toBe(true);
+      emit({ status: 'playing' });
+      expect(layer().classList.contains('is-disabled')).toBe(false);
+      finish(1);
+      expect(layer().classList.contains('is-disabled')).toBe(true);
+    });
+
+    it('el esquema pointer (Arkanoid) no usa la capa', () => {
+      coarse.set(true);
+      expect(surface(setup('arkanoid').el)).toBeNull();
+    });
   });
 
   it('al cambiar de juego el estado queda limpio (snapshot, fin y opciones)', () => {

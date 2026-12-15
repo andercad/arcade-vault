@@ -38,16 +38,6 @@ export interface GameOption {
 
 export type TouchDirection = 'up' | 'down' | 'left' | 'right';
 
-export interface TouchButton {
-  code: string; // KeyboardEvent.code que emite: "Space", "ArrowUp"
-  label: string; // texto del botón: "DISPARO"
-}
-
-export interface TouchControls {
-  dpad: Partial<Record<TouchDirection, string>>; // dirección → code; solo las que usa el juego
-  actions: TouchButton[]; // 0-2 botones a la derecha
-}
-
 /** Esquema táctil del juego; la capa `touch-surface` lo traduce a teclas virtuales. */
 export type TouchGestures =
   | { scheme: 'swipe'; swipe: Partial<Record<TouchDirection, string>>; tap?: string } // Snake, Frogger

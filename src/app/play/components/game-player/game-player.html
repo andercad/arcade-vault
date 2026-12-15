@@ -49,6 +49,12 @@
         (stateChange)="snap.set($event)"
         (gameOver)="onGameOver($event)"
       />
+      @if (showTouchSurface()) {
+        <app-touch-surface
+          [gestures]="definition().touchGestures"
+          [disabled]="paused() || over()"
+        />
+      }
       @if (paused()) {
         <div class="crt-content pause-overlay">
           <div>
@@ -72,10 +78,6 @@
       <span>CARGA · 1MB</span>
     </div>
   </div>
-
-  @if (definition().touchControls; as tc) {
-    <app-touch-controls [controls]="tc" [disabled]="paused() || over()" />
-  }
 
   @if (over()) {
     <div class="modal-bd">

@@ -19,7 +19,8 @@ import { PendingScoreStore } from '@shared/services/pending-score.store';
 import { ScoresService } from '@shared/services/scores.service';
 import { SessionService } from '@shared/services/session.service';
 import { GameCanvasComponent, type GameControl } from '../game-canvas/game-canvas';
-import { TouchControlsComponent } from '../touch-controls/touch-controls';
+import { CoarsePointerService } from '../../services/coarse-pointer';
+import { TouchSurfaceComponent } from '../touch-surface/touch-surface';
 
 /**
  * Estado del guardado de la puntuación al terminar la partida. `offline`: falló sin red (sin
@@ -41,7 +42,7 @@ const INITIAL_SNAPSHOT: GameSnapshot = { score: 0, status: 'playing', hud: [] };
  */
 @Component({
   selector: 'app-game-player',
-  imports: [NgTemplateOutlet, RouterLink, GameCanvasComponent, TouchControlsComponent],
+  imports: [NgTemplateOutlet, RouterLink, GameCanvasComponent, TouchSurfaceComponent],
   templateUrl: './game-player.html',
   styleUrl: './game-player.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -56,6 +57,7 @@ export class GamePlayerComponent {
   private readonly scores = inject(ScoresService);
   private readonly pendingScore = inject(PendingScoreStore);
   private readonly network = inject(NetworkStatusService);
+  private readonly coarsePointer = inject(CoarsePointerService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly canvas = viewChild.required<GameControl>('canvas');
   /**
@@ -98,6 +100,10 @@ export class GamePlayerComponent {
   );
   protected readonly restartOptions = computed(() =>
     this.options().filter((o) => o.appliesOn === 'restart'),
+  );
+  /** Capa de gestos: solo con puntero táctil y si el motor no lee pointer events por su cuenta. */
+  protected readonly showTouchSurface = computed(
+    () => this.coarsePointer.coarse() && this.definition().touchGestures.scheme !== 'pointer',
   );
   protected readonly paused = computed(() => this.snap().status === 'paused');
   protected readonly portrait = computed(() => this.definition().height > this.definition().width);
