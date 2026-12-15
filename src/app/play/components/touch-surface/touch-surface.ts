@@ -6,17 +6,9 @@ import {
   effect,
   inject,
   input,
-  signal,
 } from '@angular/core';
 import type { TouchGestures } from '@/lib/game-engine';
-import {
-  JOY_RADIUS_PX,
-  classifySwipe,
-  dragSteps,
-  isFlick,
-  isTap,
-  joystickAim,
-} from '../../utils/gestures';
+import { classifySwipe, dragSteps, isFlick, isTap, joystickAim } from '../../utils/gestures';
 import { HeldKeys, emitAim } from '../../utils/virtual-keys';
 
 /** Gesto en curso de un puntero (dedo). */
@@ -33,14 +25,6 @@ interface Track {
   lastY: number;
   accX: number;
   accY: number;
-}
-
-/** Posición del joystick visual, relativa a la capa. */
-interface JoystickView {
-  cx: number;
-  cy: number;
-  kx: number;
-  ky: number;
 }
 
 /**
@@ -83,9 +67,8 @@ export class TouchSurfaceComponent {
   readonly disabled = input(false);
 
   // ========== State ==========
-  /** Joystick visual; `null` si no hay dedo en él. */
-  protected readonly joystick = signal<JoystickView | null>(null);
-  protected readonly radius = JOY_RADIUS_PX;
+  /** `true` mientras se emite un ángulo de apuntado (para soltarlo una sola vez). */
+  private aiming = false;
   private readonly keys = new HeldKeys();
   private readonly tracks = new Map<number, Track>();
 
@@ -102,8 +85,7 @@ export class TouchSurfaceComponent {
   cancelAll(): void {
     this.tracks.clear();
     this.keys.releaseAll();
-    if (this.joystick()) emitAim(null);
-    this.joystick.set(null);
+    this.releaseJoystick();
   }
 
   /** Inicio de un gesto. */
@@ -159,6 +141,9 @@ export class TouchSurfaceComponent {
     if (g.scheme === 'joystick') {
       if (track.role === 'joystick') {
         this.releaseJoystick();
+        // Toque corto del primer dedo = un disparo, sin necesidad de moverse ni mantener.
+        const firing = [...this.tracks.values()].some((t) => t.role === 'fire');
+        if (commit && !firing && isTap(dx, dy, dt)) this.keys.tap(g.fire);
         this.promoteFireTrack();
       }
       this.releaseFireIfIdle(g.fire);
@@ -224,23 +209,15 @@ export class TouchSurfaceComponent {
     for (let i = 0; i < y.steps; i++) this.keys.tap(g.softDrop);
   }
 
+  /** Apunta (y avanza) hacia el dedo respecto a su origen; sin joystick visual. */
   private moveJoystick(t: Track, e: PointerEvent) {
-    const dx = e.clientX - t.originX;
-    const dy = e.clientY - t.originY;
-    emitAim(joystickAim(dx, dy));
-    const rect = this.host.nativeElement.getBoundingClientRect();
-    const len = Math.hypot(dx, dy);
-    const k = len > JOY_RADIUS_PX ? JOY_RADIUS_PX / len : 1;
-    this.joystick.set({
-      cx: t.originX - rect.left,
-      cy: t.originY - rect.top,
-      kx: dx * k,
-      ky: dy * k,
-    });
+    const aim = joystickAim(e.clientX - t.originX, e.clientY - t.originY);
+    this.aiming = aim !== null;
+    emitAim(aim);
   }
 
   private releaseJoystick() {
-    emitAim(null);
-    this.joystick.set(null);
+    if (this.aiming) emitAim(null);
+    this.aiming = false;
   }
 }

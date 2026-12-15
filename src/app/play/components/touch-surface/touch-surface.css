@@ -13,26 +13,3 @@
 :host(.is-disabled) {
   pointer-events: none;
 }
-
-.joy-base {
-  position: absolute;
-  width: calc(var(--joy-r) * 2);
-  height: calc(var(--joy-r) * 2);
-  margin: calc(var(--joy-r) * -1) 0 0 calc(var(--joy-r) * -1);
-  border: 2px solid color-mix(in srgb, var(--accent, #00f5ff) 55%, transparent);
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--accent, #00f5ff) 8%, transparent);
-  pointer-events: none;
-}
-
-.joy-knob {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 40px;
-  height: 40px;
-  margin: -20px 0 0 -20px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--accent, #00f5ff) 55%, transparent);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--accent, #00f5ff) 60%, transparent);
-}

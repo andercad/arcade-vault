@@ -273,15 +273,42 @@ describe('TouchSurfaceComponent', () => {
       expect(aims).toEqual([]);
     });
 
-    it('muestra el joystick visual solo mientras hay dedo', () => {
+    it('un toque corto sin moverse dispara un tiro (pulsa y suelta)', () => {
       const s = setup(JOY);
-      expect(s.host.querySelector('.joy-base')).toBeNull();
+      s.down(1, LEFT_X, 300);
+      s.up(1, LEFT_X, 300);
+      expect(log).toEqual(['↓Space', '↑Space']);
+    });
+
+    it('toques repetidos disparan uno por toque', () => {
+      const s = setup(JOY);
+      s.down(1, LEFT_X, 300, 0);
+      s.up(1, LEFT_X, 300, 50);
+      s.down(1, LEFT_X, 300, 100);
+      s.up(1, LEFT_X, 300, 150);
+      expect(log.filter((l) => l === '↓Space')).toHaveLength(2);
+    });
+
+    it('arrastrar y soltar no dispara', () => {
+      const s = setup(JOY);
+      s.down(1, LEFT_X, 300);
+      s.move(1, LEFT_X + OFF, 300);
+      s.up(1, LEFT_X + OFF, 300);
+      expect(log).toEqual([]);
+    });
+
+    it('mantener quieto más de un toque corto no dispara', () => {
+      const s = setup(JOY);
+      s.down(1, LEFT_X, 300, 0);
+      s.up(1, LEFT_X, 300, 600);
+      expect(log).toEqual([]);
+    });
+
+    it('no pinta ningún joystick visual', () => {
+      const s = setup(JOY);
       s.down(1, LEFT_X, 300);
       s.fixture.detectChanges();
-      expect(s.host.querySelector('.joy-base')).not.toBeNull();
-      s.up(1, LEFT_X, 300);
-      s.fixture.detectChanges();
-      expect(s.host.querySelector('.joy-base')).toBeNull();
+      expect(s.host.children).toHaveLength(0);
     });
   });
 
