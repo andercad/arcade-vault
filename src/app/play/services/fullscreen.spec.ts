@@ -112,6 +112,22 @@ describe('FullscreenService', () => {
     expect(service.active()).toBe(false);
   });
 
+  it('exit vuelve a vertical antes de salir y liberar', async () => {
+    const order: string[] = [];
+    const lock = vi.fn(async (o: string) => void order.push(`lock:${o}`));
+    const unlock = vi.fn(() => order.push('unlock'));
+    const { service, doc, fire } = setup({ lock, unlock });
+    await service.enter(fakeElement(doc, fire), 'landscape');
+    order.length = 0;
+    doc.exitFullscreen.mockImplementationOnce(async () => {
+      order.push('exitFullscreen');
+      doc.fullscreenElement = null;
+      fire();
+    });
+    await service.exit();
+    expect(order).toEqual(['lock:portrait', 'exitFullscreen', 'unlock']);
+  });
+
   it('exit sin fullscreenElement solo libera la orientación', async () => {
     const unlock = vi.fn();
     const { service, doc } = setup({ unlock });
