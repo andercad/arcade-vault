@@ -37,6 +37,7 @@
         {{ paused() ? 'REANUDAR' : 'PAUSA' }}
       </button>
       <button type="button" class="btn magenta" (click)="finish()">FIN</button>
+      <button type="button" class="btn" (click)="openControls()">CONTROLES</button>
       <a [routerLink]="['/juegos', game().id]" class="btn ghost">SALIR</a>
     </div>
   </div>
@@ -78,6 +79,13 @@
       <span>CARGA · 1MB</span>
     </div>
   </div>
+
+  <app-controls-help
+    #help
+    [help]="definition().controlsHelp"
+    [coarse]="coarsePointer.coarse()"
+    (closed)="onControlsClosed()"
+  />
 
   @if (over()) {
     <div class="modal-bd">

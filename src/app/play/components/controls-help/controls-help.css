@@ -1,4 +1,7 @@
 .help-dialog {
+  /* El reset global pone margin: 0; `auto` + inset 0 (modal) lo centra en la pantalla. */
+  inset: 0;
+  margin: auto;
   width: min(480px, 94vw);
   max-height: 90svh;
   overflow-y: auto;

@@ -49,6 +49,16 @@ const game = (id: string): Game => ({ id, title: id.toUpperCase() }) as Game;
 
 describe('GamePlayerComponent', () => {
   beforeEach(() => {
+    localStorage.clear();
+    coarse.set(false);
+    // jsdom no implementa el <dialog> modal: se simula open y el evento close.
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+      this.removeAttribute('open');
+      this.dispatchEvent(new Event('close'));
+    };
     calls.length = 0;
     savePending.mockReset();
     submitScore.mockReset().mockReturnValue(of(undefined));
@@ -211,6 +221,89 @@ describe('GamePlayerComponent', () => {
     it('el esquema pointer (Arkanoid) no usa la capa', () => {
       coarse.set(true);
       expect(surface(setup('arkanoid').el)).toBeNull();
+    });
+  });
+
+  describe('ayuda de controles', () => {
+    const dialog = (el: HTMLElement) => el.querySelector('dialog')!;
+
+    it('CONTROLES abre el diálogo del juego y pausa la partida', () => {
+      const { el, click } = setup('snake');
+      expect(dialog(el).hasAttribute('open')).toBe(false);
+      click('CONTROLES');
+      expect(dialog(el).hasAttribute('open')).toBe(true);
+      expect(calls).toEqual(['pause']);
+      expect(dialog(el).textContent).toContain('Flechas / WASD');
+    });
+
+    it('cerrar la ayuda reanuda si la pausó ella', () => {
+      const { el, click } = setup();
+      click('CONTROLES');
+      dialog(el).close();
+      expect(calls).toEqual(['pause', 'resume']);
+    });
+
+    it('no reanuda si la partida ya estaba pausada', () => {
+      const { el, emit, click } = setup();
+      emit({ status: 'paused' });
+      click('CONTROLES');
+      dialog(el).close();
+      expect(calls).toEqual([]);
+    });
+
+    it('con la partida terminada no pausa ni reanuda', () => {
+      const { el, finish, click } = setup();
+      finish(1);
+      click('CONTROLES');
+      expect(dialog(el).hasAttribute('open')).toBe(true);
+      dialog(el).close();
+      expect(calls).toEqual([]);
+    });
+
+    it('cerrar dos veces no reanuda dos veces', () => {
+      const { el, click } = setup();
+      click('CONTROLES');
+      dialog(el).close();
+      click('CONTROLES');
+      dialog(el).close();
+      expect(calls).toEqual(['pause', 'resume', 'pause', 'resume']);
+    });
+
+    it('en táctil se abre sola la primera vez y marca el juego como visto', () => {
+      coarse.set(true);
+      const { el } = setup('snake');
+      expect(dialog(el).hasAttribute('open')).toBe(true);
+      expect(calls).toEqual(['pause']);
+      expect(localStorage.getItem('av:controls-seen:snake')).toBe('1');
+    });
+
+    it('no vuelve a abrirse sola tras recargar ni en otro juego ya visto', () => {
+      coarse.set(true);
+      localStorage.setItem('av:controls-seen:snake', '1');
+      const { el } = setup('snake');
+      expect(dialog(el).hasAttribute('open')).toBe(false);
+      expect(calls).toEqual([]);
+      expect(localStorage.getItem('av:controls-seen:tetris')).toBeNull();
+    });
+
+    it('en escritorio no se abre sola', () => {
+      const { el } = setup('snake');
+      expect(dialog(el).hasAttribute('open')).toBe(false);
+      expect(localStorage.getItem('av:controls-seen:snake')).toBeNull();
+    });
+
+    it('un localStorage que lanza no rompe la apertura automática', () => {
+      coarse.set(true);
+      const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('denied');
+      });
+      const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('denied');
+      });
+      const { el } = setup('snake');
+      expect(dialog(el).hasAttribute('open')).toBe(true);
+      get.mockRestore();
+      set.mockRestore();
     });
   });
 

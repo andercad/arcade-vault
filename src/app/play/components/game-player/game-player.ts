@@ -3,9 +3,11 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   input,
   linkedSignal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
@@ -20,6 +22,7 @@ import { ScoresService } from '@shared/services/scores.service';
 import { SessionService } from '@shared/services/session.service';
 import { GameCanvasComponent, type GameControl } from '../game-canvas/game-canvas';
 import { CoarsePointerService } from '../../services/coarse-pointer';
+import { ControlsHelpComponent } from '../controls-help/controls-help';
 import { TouchSurfaceComponent } from '../touch-surface/touch-surface';
 
 /**
@@ -27,6 +30,9 @@ import { TouchSurfaceComponent } from '../touch-surface/touch-surface';
  * reintento; la cola de puntuaciones es de la SPEC 32).
  */
 type SaveState = 'idle' | 'saving' | 'saved' | 'error' | 'offline';
+
+/** Clave de `localStorage` que marca que la ayuda de controles ya se vio en ese juego. */
+const controlsSeenKey = (gameId: string) => `av:controls-seen:${gameId}`;
 
 const INITIAL_SNAPSHOT: GameSnapshot = { score: 0, status: 'playing', hud: [] };
 
@@ -42,7 +48,13 @@ const INITIAL_SNAPSHOT: GameSnapshot = { score: 0, status: 'playing', hud: [] };
  */
 @Component({
   selector: 'app-game-player',
-  imports: [NgTemplateOutlet, RouterLink, GameCanvasComponent, TouchSurfaceComponent],
+  imports: [
+    NgTemplateOutlet,
+    RouterLink,
+    GameCanvasComponent,
+    TouchSurfaceComponent,
+    ControlsHelpComponent,
+  ],
   templateUrl: './game-player.html',
   styleUrl: './game-player.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,9 +69,12 @@ export class GamePlayerComponent {
   private readonly scores = inject(ScoresService);
   private readonly pendingScore = inject(PendingScoreStore);
   private readonly network = inject(NetworkStatusService);
-  private readonly coarsePointer = inject(CoarsePointerService);
+  protected readonly coarsePointer = inject(CoarsePointerService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly canvas = viewChild.required<GameControl>('canvas');
+  private readonly controlsHelp = viewChild<ControlsHelpComponent>('help');
+  /** La pausa la puso la ayuda (y solo entonces la reanuda al cerrarse). */
+  private pausedByHelp = false;
   /**
    * Último snapshot del motor (solo cambia cuando lo emite). Estado limpio con cada juego nuevo,
    * porque el componente se reutiliza si solo cambia el id; al salir de la ruta Angular lo destruye.
@@ -111,6 +126,21 @@ export class GamePlayerComponent {
     () => this.definition().width / this.definition().height,
   );
 
+  // ========== Lifecycle ==========
+  constructor() {
+    // Táctil: la primera visita a cada juego abre la ayuda sola.
+    effect(() => {
+      const help = this.controlsHelp();
+      const id = this.game().id;
+      if (!help || !this.coarsePointer.coarse()) return;
+      untracked(() => {
+        if (this.controlsSeen(id)) return;
+        this.markControlsSeen(id);
+        this.openControls();
+      });
+    });
+  }
+
   // ========== Public methods ==========
   protected formatScore(n: number): string {
     return n.toLocaleString('es-ES');
@@ -151,6 +181,22 @@ export class GamePlayerComponent {
       });
   }
 
+  /** Abre la ayuda de controles; pausa la partida si estaba en marcha. */
+  protected openControls(): void {
+    if (this.snap().status === 'playing' && !this.over()) {
+      this.canvas().pause();
+      this.pausedByHelp = true;
+    }
+    this.controlsHelp()?.show();
+  }
+
+  /** Cierre de la ayuda: reanuda solo si la pausó ella. */
+  protected onControlsClosed(): void {
+    if (!this.pausedByHelp) return;
+    this.pausedByHelp = false;
+    this.canvas().resume();
+  }
+
   protected restart(): void {
     this.canvas().restart();
     this.over.set(false);
@@ -162,5 +208,22 @@ export class GamePlayerComponent {
     this.optionValues.update((prev) => ({ ...prev, [opt.key]: select.value }));
     this.canvas().setOption?.(opt.key, select.value);
     select.blur(); // flechas y Espacio no deben cambiar el selector
+  }
+
+  // ========== Private methods ==========
+  private controlsSeen(gameId: string): boolean {
+    try {
+      return localStorage.getItem(controlsSeenKey(gameId)) === '1';
+    } catch {
+      return false; // sin almacenamiento: se trata como no visto
+    }
+  }
+
+  private markControlsSeen(gameId: string): void {
+    try {
+      localStorage.setItem(controlsSeenKey(gameId), '1');
+    } catch {
+      // sin almacenamiento: se volverá a mostrar, sin romper nada
+    }
   }
 }
