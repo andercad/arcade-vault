@@ -6,7 +6,7 @@
 
 | Juego     | classic | retro | neon | Skins extra   | Dark-mode revisado | Última actualización |
 | --------- | ------- | ----- | ---- | ------------- | ------------------ | -------------------- |
-| tetris    | —       | ✅    | ✅   | pastel, pixel | parcial            | —                    |
+| tetris    | ✅      | ✅    | ✅   | —             | parcial            | 2026-12-15           |
 | arkanoid  | ✅      | ✅    | ✅   | —             | sí                 | 2026-11-17           |
 | asteroids | ✅      | ✅    | ✅   | —             | sí                 | 2026-11-17           |
 | snake     | ✅      | ✅    | ✅   | —             | sí                 | 2026-11-17           |

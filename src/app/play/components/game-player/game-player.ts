@@ -41,7 +41,7 @@ const controlsSeenKey = (gameId: string) => `av:controls-seen:${gameId}`;
 const INITIAL_SNAPSHOT: GameSnapshot = { score: 0, status: 'playing', hud: [] };
 
 /**
- * Reproductor de un juego: HUD del adaptador, opciones `live` en la barra y `restart` en el
+ * Reproductor de un juego (en táctil, a pantalla completa y sin botón para ello): HUD del adaptador, opciones `live` en la barra y `restart` en el
  * overlay de pausa, pausa (botón; `P`/`Esc` los gestiona el motor), fin, menú de fin y
  * mando táctil. Con sesión guarda la puntuación una vez por partida (SPEC 18/26: el servidor pone
  * el nombre); el invitado juega y su puntuación queda pendiente hasta que inicie sesión (SPEC 35).
@@ -131,10 +131,8 @@ export class GamePlayerComponent {
   );
   protected readonly paused = computed(() => this.snap().status === 'paused');
   protected readonly portrait = computed(() => this.definition().height > this.definition().width);
-  /** Orientación a bloquear: `landscape` si el juego es más ancho que alto, si no `portrait`. */
-  private readonly orientation = computed<LockOrientation>(() =>
-    this.definition().width > this.definition().height ? 'landscape' : 'portrait',
-  );
+  /** Orientación a bloquear: la preferida del juego (`orientation` del registro). */
+  private readonly orientation = computed<LockOrientation>(() => this.definition().orientation);
   protected readonly aspectRatio = computed(
     () => this.definition().width / this.definition().height,
   );
@@ -143,6 +141,13 @@ export class GamePlayerComponent {
   constructor() {
     // Al salir de la ruta se sale de pantalla completa y se libera la orientación.
     this.destroyRef.onDestroy(() => void this.fullscreen.exit());
+    // Táctil: siempre a pantalla completa (se reintenta en cada toque si se sale de ella).
+    effect((onCleanup) => {
+      if (!this.coarsePointer.coarse() || !this.fullscreen.supported()) return;
+      const el = this.playerEl().nativeElement;
+      const orientation = this.orientation();
+      onCleanup(untracked(() => this.fullscreen.keepOn(el, orientation)));
+    });
     // Táctil: al abrir la pausa el foco va a REANUDAR (el menú sustituye a los botones del HUD).
     afterRenderEffect(() => {
       if (this.paused()) this.resumeButton()?.nativeElement.focus();

@@ -1,5 +1,5 @@
 export type TetrisStatus = 'playing' | 'paused' | 'gameover';
-export type SkinName = 'retro' | 'neon' | 'pastel' | 'pixel';
+export type SkinName = 'classic' | 'retro' | 'neon';
 
 export interface TetrisSnapshot {
   score: number;

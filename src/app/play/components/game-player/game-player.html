@@ -48,7 +48,7 @@
       @if (!coarsePointer.coarse()) {
         <ng-container *ngTemplateOutlet="menuActionsTpl" />
       }
-      @if (fullscreen.supported()) {
+      @if (fullscreen.supported() && !coarsePointer.coarse()) {
         <button type="button" class="btn cyan" (click)="toggleFullscreen()">
           {{ fullscreen.active() ? 'SALIR DE PANTALLA COMPLETA' : 'PANTALLA COMPLETA' }}
         </button>
@@ -82,12 +82,6 @@
                 </button>
                 @for (opt of liveOptions(); track opt.key) {
                   <ng-container *ngTemplateOutlet="optionTpl; context: { $implicit: opt }" />
-                }
-                @for (opt of restartOptions(); track opt.key) {
-                  <ng-container *ngTemplateOutlet="optionTpl; context: { $implicit: opt }" />
-                }
-                @if (restartOptions().length > 0) {
-                  <button type="button" class="btn" (click)="restart()">REINICIAR</button>
                 }
                 <button type="button" class="btn" (click)="openControls()">CONTROLES</button>
                 <button type="button" class="btn magenta" (click)="finish()">FIN</button>

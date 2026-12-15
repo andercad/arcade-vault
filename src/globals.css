@@ -1745,26 +1745,6 @@ a {
     border-radius: 18px;
   }
 }
-/* Sin mando: el canvas ocupa el alto libre (100svh − nav − HUD − marco − márgenes) */
-@media (pointer: coarse) {
-  .crt {
-    --game-h: max(200px, min(640px, calc(100svh - 336px)));
-  }
-  .crt .crt-bottom {
-    display: none;
-  }
-}
-/* Móvil vertical: el pie de la página se oculta en el reproductor (no hay scroll) */
-@media (pointer: coarse) and (max-width: 620px) and (orientation: portrait) {
-  body:has(.av-player) footer {
-    display: none;
-  }
-  .av-player {
-    margin: 10px auto 0;
-    padding-bottom: 0;
-  }
-}
-
 /* Pantalla completa sobre .av-player: fondo propio, sin márgenes y canvas al alto restante */
 .av-player:fullscreen {
   max-width: none;
@@ -1779,6 +1759,156 @@ a {
 .av-player:fullscreen .crt {
   /* 100vh − HUD (con su margen) − marco CRT (padding y pie) − padding del contenedor */
   --game-h: max(200px, calc(100vh - 190px));
+}
+
+/* Modo inmersivo táctil (SPEC 34): sin nav ni pie, HUD de una línea, sin marco CRT y el
+   canvas ocupa el resto del alto (100svh − HUD − marcos). Vale en vertical y en horizontal. */
+@media (pointer: coarse) {
+  body:has(.av-player) app-nav,
+  body:has(.av-player) .av-footer {
+    display: none;
+  }
+  /* .av-main: gana al padding de .av-player del bloque responsive posterior */
+  .av-main .av-player {
+    margin: 6px auto 0;
+    padding: 0;
+  }
+  .player-hud {
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 6px;
+    padding: 4px;
+    margin-bottom: 6px;
+  }
+  .hud-stats {
+    flex: 1 1 0;
+  }
+  .hud-actions {
+    flex: 0 0 auto;
+  }
+  .hud-stats {
+    gap: 6px;
+  }
+  .hud-stat .l {
+    letter-spacing: 0;
+  }
+  .hud-stat .v {
+    font-size: 9px;
+  }
+  .hud-actions {
+    gap: 4px;
+  }
+  .hud-actions .btn {
+    flex: 0 0 auto;
+    max-width: 72px;
+    padding: 4px;
+    font-size: 7px;
+    letter-spacing: 0;
+    white-space: normal; /* "PANTALLA COMPLETA" parte en líneas: la altura la marcan los stats */
+    line-height: 1.2;
+  }
+  /* Sin marco: el canvas ocupa todo el ancho y el alto libres */
+  .player-hud {
+    margin-inline: 4px;
+  }
+  .crt,
+  .crt-portrait {
+    --pad: 0px;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .crt::before,
+  .crt-screen::before {
+    display: none;
+  }
+  .crt-screen {
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .crt {
+    /* 100svh − margen superior (6) − HUD (≈50) − su margen (6) */
+    --game-h: max(160px, min(1100px, calc(100svh - 66px)));
+  }
+  .av-player:fullscreen {
+    padding: 0;
+  }
+  .av-player:fullscreen .crt {
+    --game-h: max(160px, calc(100svh - 60px));
+  }
+  .crt .crt-bottom {
+    display: none;
+  }
+}
+
+/* Móvil estrecho (≤360 px): HUD aún más compacto para que quepa en una línea sin solaparse */
+@media (pointer: coarse) and (max-width: 360px) {
+  .hud-stats {
+    gap: 4px;
+  }
+  .hud-stat {
+    min-width: min-content; /* el contenido manda: nunca se recorta ni se solapa */
+  }
+  .hud-stat .l {
+    font-size: 7px;
+  }
+  .hud-stat .v {
+    font-size: 8px;
+  }
+  .hud-actions .btn {
+    max-width: 58px;
+    padding: 4px 3px;
+    font-size: 6.5px;
+  }
+}
+
+/* Táctil en horizontal: sin barra superior. Los stats flotan arriba a la izquierda (en el margen
+   lateral del canvas), PAUSA arriba a la derecha y el canvas ocupa todo el alto. */
+@media (pointer: coarse) and (orientation: landscape) {
+  .av-main .av-player {
+    margin: 0 auto;
+    position: relative;
+  }
+  .player-hud {
+    position: absolute;
+    inset: 0 0 auto 0;
+    z-index: 6;
+    margin: 0;
+    padding: 4px 6px;
+    border: 0;
+    background: transparent;
+    pointer-events: none; /* solo los botones reciben toques */
+    align-items: flex-start;
+  }
+  .hud-stats {
+    flex: 0 1 auto;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .hud-stat {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+    text-shadow: 0 0 4px #000;
+  }
+  .hud-stat .l {
+    color: var(--ink-dim);
+  }
+  .hud-actions {
+    pointer-events: auto;
+  }
+  .hud-actions .btn {
+    max-width: none;
+    padding: 8px 12px;
+    font-size: 8px;
+    background: rgba(5, 5, 7, 0.7);
+  }
+  .crt,
+  .av-player:fullscreen .crt {
+    --game-h: max(160px, calc(100svh - 8px));
+    margin: 4px auto;
+  }
 }
 
 .crt-content {

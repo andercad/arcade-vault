@@ -21,11 +21,14 @@ const savePending = vi.fn();
 const network = { online: signal(true) };
 const session = { user: signal<SessionUser | null>(null), loading: signal(false) };
 const coarse = signal(false);
+const stopKeepOn = vi.fn();
 const fullscreen = {
   supported: signal(true),
   active: signal(false),
-  enter: vi.fn(async (_el: HTMLElement, _o: string) => undefined),
+  enter: vi.fn<(el: HTMLElement, orientation: string) => Promise<void>>(async () => undefined),
   exit: vi.fn(async () => undefined),
+  stopKeepOn,
+  keepOn: vi.fn<(el: HTMLElement, orientation: string) => () => void>(() => stopKeepOn),
 };
 const USER: SessionUser = { id: 'u1', name: 'ANDER', avatarUrl: null, hasPassword: true };
 
@@ -62,6 +65,8 @@ describe('GamePlayerComponent', () => {
     fullscreen.active.set(false);
     fullscreen.enter.mockClear();
     fullscreen.exit.mockClear();
+    fullscreen.keepOn.mockClear();
+    fullscreen.stopKeepOn.mockClear();
     // jsdom no implementa el <dialog> modal: se simula open y el evento close.
     HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
       this.setAttribute('open', '');
@@ -165,14 +170,13 @@ describe('GamePlayerComponent', () => {
     expect(calls).toContain(`setOption:skin=${other.value}`);
   });
 
-  it('opciones restart solo en el overlay de pausa, con REINICIAR', () => {
-    const { el, emit, click } = setup('tetris');
-    expect(el.querySelector('.pause-options')).toBeNull();
-    emit({ status: 'paused' });
-    const options = el.querySelector('.pause-options')!;
-    expect(options.querySelector('select')).toBeTruthy();
-    click('REINICIAR');
-    expect(calls).toContain('restart');
+  it('ningún juego ofrece opciones restart ni REINICIAR en la pausa (Tetris sin nivel inicial)', () => {
+    for (const id of ['asteroids', 'tetris', 'arkanoid', 'snake', 'frogger']) {
+      const { el, emit } = setup(id);
+      emit({ status: 'paused' });
+      expect(el.querySelector('.pause-options'), id).toBeNull();
+      expect(el.textContent, id).not.toContain('REINICIAR');
+    }
   });
 
   it('FIN llama a end() del motor', () => {
@@ -500,6 +504,41 @@ describe('GamePlayerComponent', () => {
       expect(fullscreen.enter).not.toHaveBeenCalled();
     });
 
+    it('táctil: no hay botón de pantalla completa y se mantiene a pantalla completa con la orientación del juego', () => {
+      coarse.set(true);
+      const { el, fixture } = setup('asteroids');
+      expect(fsButton(el)).toBeUndefined();
+      expect(fullscreen.keepOn).toHaveBeenCalledWith(el.querySelector('.av-player'), 'landscape');
+      fixture.destroy();
+      expect(fullscreen.stopKeepOn).toHaveBeenCalled();
+    });
+
+    it('táctil: Tetris y Arkanoid piden portrait; Snake y Frogger, landscape', () => {
+      coarse.set(true);
+      for (const [id, o] of [
+        ['tetris', 'portrait'],
+        ['arkanoid', 'portrait'],
+        ['snake', 'landscape'],
+        ['frogger', 'landscape'],
+      ]) {
+        fullscreen.keepOn.mockClear();
+        setup(id);
+        expect(fullscreen.keepOn.mock.calls[0][1]).toBe(o);
+      }
+    });
+
+    it('táctil sin soporte: no intenta pantalla completa', () => {
+      coarse.set(true);
+      fullscreen.supported.set(false);
+      setup('tetris');
+      expect(fullscreen.keepOn).not.toHaveBeenCalled();
+    });
+
+    it('escritorio: no se mantiene a pantalla completa por su cuenta', () => {
+      setup('tetris');
+      expect(fullscreen.keepOn).not.toHaveBeenCalled();
+    });
+
     it('al destruir el reproductor sale de pantalla completa', () => {
       const { fixture } = setup();
       fixture.destroy();
@@ -529,36 +568,36 @@ describe('GamePlayerComponent', () => {
       expect(menu(el)).toBeNull();
     });
 
-    it('táctil: el HUD solo tiene PAUSA y PANTALLA COMPLETA, sin opciones live', () => {
+    it('táctil: el HUD solo tiene PAUSA, sin PANTALLA COMPLETA ni opciones live', () => {
       coarse.set(true);
       const { el } = setup('tetris');
-      expect(hudButtons(el)).toEqual(['PAUSA', 'PANTALLA COMPLETA']);
+      expect(hudButtons(el)).toEqual(['PAUSA']);
       expect(el.querySelector('.player-hud .player-option')).toBeNull();
     });
 
-    it('táctil: sin soporte de pantalla completa el HUD es solo PAUSA', () => {
+    it('táctil: sin soporte de pantalla completa el HUD también es solo PAUSA', () => {
       coarse.set(true);
       fullscreen.supported.set(false);
       const { el } = setup('tetris');
       expect(hudButtons(el)).toEqual(['PAUSA']);
     });
 
-    it('táctil: el menú de la pausa lleva REANUDAR, opciones, REINICIAR, CONTROLES, FIN y SALIR en ese orden', () => {
+    it('táctil: todos los juegos tienen el mismo menú: REANUDAR, skin, CONTROLES, FIN y SALIR', () => {
+      coarse.set(true);
+      for (const id of ['asteroids', 'tetris', 'arkanoid', 'snake', 'frogger']) {
+        localStorage.setItem(`av:controls-seen:${id}`, '1');
+        const { el, emit } = setup(id);
+        emit({ status: 'paused' });
+        expect(menuLabels(el), id).toEqual(['REANUDAR', 'OPCION', 'CONTROLES', 'FIN', 'SALIR']);
+      }
+    });
+
+    it('táctil: Tetris no ofrece REINICIAR ni opciones restart en la pausa', () => {
       coarse.set(true);
       const { el, emit } = setup('tetris');
       emit({ status: 'paused' });
-      const labels = menuLabels(el);
-      expect(labels[0]).toBe('REANUDAR');
-      expect(labels.indexOf('OPCION')).toBeGreaterThan(0);
-      expect(labels.slice(-4)).toEqual(['REINICIAR', 'CONTROLES', 'FIN', 'SALIR']);
-    });
-
-    it('táctil: sin opciones restart no hay REINICIAR', () => {
-      coarse.set(true);
-      const { el, emit } = setup('snake');
-      emit({ status: 'paused' });
       expect(menuLabels(el)).not.toContain('REINICIAR');
-      expect(menuLabels(el)[0]).toBe('REANUDAR');
+      expect(menu(el)!.querySelectorAll('.player-option').length).toBe(1);
     });
 
     it('táctil: el foco va a REANUDAR al abrir la pausa', () => {

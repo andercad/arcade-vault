@@ -11,7 +11,8 @@ interface FakeOptions {
 
 /** `document` falso con `fullscreenchange` observable. */
 function fakeDocument({ enabled = true, lock, unlock }: FakeOptions = {}) {
-  const listeners = new Set<() => void>();
+  const byType = new Map<string, Set<() => void>>();
+  const set = (type: string) => byType.get(type) ?? byType.set(type, new Set()).get(type)!;
   const doc = {
     fullscreenEnabled: enabled,
     fullscreenElement: null as unknown,
@@ -19,12 +20,12 @@ function fakeDocument({ enabled = true, lock, unlock }: FakeOptions = {}) {
       doc.fullscreenElement = null;
       fire();
     }),
-    addEventListener: vi.fn((_: string, fn: () => void) => listeners.add(fn)),
-    removeEventListener: vi.fn((_: string, fn: () => void) => listeners.delete(fn)),
+    addEventListener: vi.fn((type: string, fn: () => void) => set(type).add(fn)),
+    removeEventListener: vi.fn((type: string, fn: () => void) => set(type).delete(fn)),
     defaultView: { screen: { orientation: { lock, unlock } } },
   };
-  const fire = () => listeners.forEach((fn) => fn());
-  return { doc, fire, count: () => listeners.size };
+  const fire = (type = 'fullscreenchange') => [...set(type)].forEach((fn) => fn());
+  return { doc, fire, count: (type = 'fullscreenchange') => set(type).size };
 }
 
 function fakeElement(doc: { fullscreenElement: unknown }, fire: () => void, reject = false) {
@@ -117,6 +118,38 @@ describe('FullscreenService', () => {
     await service.exit();
     expect(doc.exitFullscreen).not.toHaveBeenCalled();
     expect(unlock).not.toHaveBeenCalled();
+  });
+
+  describe('keepOn', () => {
+    it('intenta entrar ya y de nuevo en cada pointerup mientras no esté a pantalla completa', async () => {
+      const { service, doc, fire } = setup();
+      const el = fakeElement(doc, fire, true);
+      service.keepOn(el, 'portrait');
+      expect(el.requestFullscreen).toHaveBeenCalledTimes(1);
+      fire('pointerup');
+      expect(el.requestFullscreen).toHaveBeenCalledTimes(2);
+    });
+
+    it('con pantalla completa activa un toque no vuelve a pedirla', async () => {
+      const lock = vi.fn(async () => undefined);
+      const { service, doc, fire } = setup({ lock });
+      const el = fakeElement(doc, fire);
+      service.keepOn(el, 'landscape');
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(lock).toHaveBeenCalledWith('landscape');
+      fire('pointerup');
+      expect(el.requestFullscreen).toHaveBeenCalledTimes(1);
+    });
+
+    it('la función devuelta deja de escuchar y no sale de pantalla completa', () => {
+      const { service, doc, fire, count } = setup();
+      const stop = service.keepOn(fakeElement(doc, fire, true), 'portrait');
+      expect(count('pointerup')).toBe(1);
+      stop();
+      expect(count('pointerup')).toBe(0);
+      expect(doc.exitFullscreen).not.toHaveBeenCalled();
+    });
   });
 
   it('quita el listener al destruirse', () => {

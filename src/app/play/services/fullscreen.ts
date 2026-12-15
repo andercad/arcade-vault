@@ -1,8 +1,9 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import type { Orientation } from '@/lib/game-engine';
 import { DestroyRef, Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
 
 /** Orientación que se bloquea al entrar a pantalla completa. */
-export type LockOrientation = 'landscape' | 'portrait';
+export type LockOrientation = Orientation;
 
 /** `ScreenOrientation` con `lock`/`unlock`, que `lib.dom` no declara. */
 interface LockableOrientation {
@@ -54,6 +55,23 @@ export class FullscreenService {
     } catch {
       // Sin soporte o rechazado (iPad, escritorio): el juego sigue sin bloqueo.
     }
+  }
+
+  /**
+   * Mantiene `el` a pantalla completa mientras dure el reproductor: lo intenta ya y, como el
+   * navegador exige un gesto, de nuevo en cada toque (`pointerup`) mientras no esté activa
+   * (p. ej. tras salir con el gesto del sistema).
+   * @param el Elemento que pasa a pantalla completa.
+   * @param orientation Orientación a bloquear.
+   * @returns Función que deja de escuchar (no sale de pantalla completa).
+   */
+  keepOn(el: HTMLElement, orientation: LockOrientation): () => void {
+    const tryEnter = () => {
+      if (!this.document.fullscreenElement) void this.enter(el, orientation);
+    };
+    tryEnter();
+    this.document.addEventListener('pointerup', tryEnter, true);
+    return () => this.document.removeEventListener('pointerup', tryEnter, true);
   }
 
   /** Sale de pantalla completa y libera la orientación; no hace nada si no hay elemento. */

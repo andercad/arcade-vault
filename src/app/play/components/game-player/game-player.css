@@ -4,7 +4,8 @@
 }
 
 .pause-overlay {
-  background: rgba(0, 0, 0, 0.6);
+  /* Capa casi opaca: los colores del juego no deben competir con los botones */
+  background: rgba(3, 3, 8, 0.92);
   z-index: 5;
 }
 
@@ -45,11 +46,54 @@
   justify-content: safe center;
 }
 
+/* Misma rejilla en todos los juegos: REANUDAR y SKIN a ancho completo, CONTROLES y FIN en pareja, SALIR debajo */
 .pause-menu {
-  flex-direction: row;
-  flex-wrap: wrap;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: stretch;
+  justify-items: stretch;
   gap: 14px 12px;
-  margin-top: 20px;
-  padding: 4px;
+  width: min(100%, 320px);
+  margin: 20px auto 0;
+  padding: 4px 12px;
+}
+.pause-menu > .btn {
+  justify-content: center;
+  text-align: center;
+}
+.pause-menu > :first-child,
+.pause-menu > .player-option,
+.pause-menu > a {
+  grid-column: 1 / -1;
+}
+.pause-menu .player-option {
+  flex-wrap: nowrap;
+  justify-content: center;
+}
+.pause-menu .player-option select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Táctil en horizontal (SPEC 34): el menú de la pausa ha de caber en ~380 px de alto */
+@media (pointer: coarse) and (orientation: landscape) {
+  .pause-title {
+    font-size: 16px;
+  }
+  .pause-menu {
+    gap: 10px;
+    margin-top: 10px;
+    padding-block: 2px;
+  }
+  .pause-menu .btn {
+    padding: 8px 12px;
+    font-size: 9px;
+  }
+}
+
+/* Táctil: la pista de teclado (P/Esc) no aplica y quita alto al menú */
+@media (pointer: coarse) {
+  .pause-hint {
+    display: none;
+  }
 }
