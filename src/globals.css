@@ -1764,6 +1764,11 @@ a {
 /* Modo inmersivo táctil (SPEC 34): sin nav ni pie, HUD de una línea, sin marco CRT y el
    canvas ocupa el resto del alto (100svh − HUD − marcos). Vale en vertical y en horizontal. */
 @media (pointer: coarse) {
+  /* Texto del HUD inmersivo y del menú de pausa con contraste ≥4.5:1 (no --ink-faint) */
+  .player-hud .hud-stat .l,
+  .pause-menu .player-option .l {
+    color: var(--ink-dim);
+  }
   body:has(.av-player) app-nav,
   body:has(.av-player) .av-footer {
     display: none;
