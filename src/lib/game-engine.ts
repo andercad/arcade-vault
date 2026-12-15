@@ -47,3 +47,29 @@ export interface TouchControls {
   dpad: Partial<Record<TouchDirection, string>>; // dirección → code; solo las que usa el juego
   actions: TouchButton[]; // 0-2 botones a la derecha
 }
+
+/** Esquema táctil del juego; la capa `touch-surface` lo traduce a teclas virtuales. */
+export type TouchGestures =
+  | { scheme: 'swipe'; swipe: Partial<Record<TouchDirection, string>>; tap?: string } // Snake, Frogger
+  | {
+      scheme: 'drag-steps';
+      left: string;
+      right: string;
+      softDrop: string;
+      hardDrop: string;
+      tap: string;
+    } // Tetris
+  | { scheme: 'joystick'; left: string; right: string; up: string; fire: string } // Asteroids
+  | { scheme: 'pointer' }; // Arkanoid: el motor lee pointer events del canvas
+
+/** Una línea de la ayuda de controles. */
+export interface ControlHint {
+  input: string; // "← →", "Swipe", "Mitad derecha"
+  action: string; // "Girar", "Disparar"
+}
+
+/** Ayuda de controles de un juego, mostrada en el diálogo CONTROLES. */
+export interface ControlsHelp {
+  keyboard: ControlHint[];
+  touch: ControlHint[];
+}
