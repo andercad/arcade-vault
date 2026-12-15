@@ -35,7 +35,7 @@ export interface GameOption {
   label: string;
   choices: { value: string; label: string }[];
   defaultValue: string;
-  appliesOn: 'live' | 'restart'; // skin: live; startLevel: restart
+  appliesOn: 'live'; // skin
 }
 
 export type TouchDirection = 'up' | 'down' | 'left' | 'right';
