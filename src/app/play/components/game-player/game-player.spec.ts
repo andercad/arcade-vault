@@ -1,4 +1,4 @@
-import { Component, input, output, signal } from '@angular/core';
+import { Component, input, output, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, of, Subject, throwError } from 'rxjs';
@@ -98,9 +98,14 @@ describe('GamePlayerComponent', () => {
     });
   });
 
-  function setup(id = 'tetris') {
+  /** `waiting`: deja la espera de «toca para empezar» (táctil); por defecto se salta. */
+  function setup(id = 'tetris', waiting = false) {
     const fixture = TestBed.createComponent(GamePlayerComponent);
     fixture.componentRef.setInput('game', game(id));
+    if (!waiting)
+      (fixture.componentInstance as unknown as { waiting: WritableSignal<boolean> }).waiting.set(
+        false,
+      );
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const canvas = fixture.debugElement.query((d) => d.name === 'app-game-canvas')
@@ -639,6 +644,31 @@ describe('GamePlayerComponent', () => {
         .click();
       el.querySelector('dialog')!.close();
       expect(calls).toEqual([]);
+    });
+
+    it('táctil: espera un toque para empezar: pausa el motor y el toque lo reanuda', async () => {
+      coarse.set(true);
+      fullscreen.supported.set(false);
+      const { fixture, el } = setup('snake', true);
+      fixture.detectChanges();
+      expect(el.querySelector('.start-overlay')).toBeTruthy();
+      expect(calls).toContain('pause');
+      el.querySelector<HTMLElement>('.start-overlay')!.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(el.querySelector('.start-overlay')).toBeNull();
+      expect(calls).toContain('resume');
+    });
+
+    it('escritorio: también espera un clic para empezar', async () => {
+      const { fixture, el } = setup('snake', true);
+      expect(el.querySelector('.start-overlay')?.textContent).toContain('HAZ CLIC');
+      el.querySelector<HTMLElement>('.start-overlay')!.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(el.querySelector('.start-overlay')).toBeNull();
+      expect(calls).toContain('resume');
+      expect(fullscreen.enter).not.toHaveBeenCalled();
     });
 
     it('táctil: SALIR del menú enlaza al detalle del juego', () => {

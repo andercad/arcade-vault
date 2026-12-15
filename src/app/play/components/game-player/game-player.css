@@ -13,6 +13,23 @@
   font-size: 22px;
 }
 
+/* Táctil: capa de «toca para empezar» sobre el canvas (botón a pantalla completa) */
+.start-overlay {
+  background: rgba(3, 3, 8, 0.85);
+  border: 0;
+  z-index: 6;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+}
+.start-overlay > span {
+  display: block;
+}
+.start-hint {
+  display: block !important; /* a diferencia de la pista de teclado, esta se ve también en táctil */
+  color: var(--ink);
+}
+
 .pause-hint {
   font-size: 11px;
   color: var(--ink-dim);

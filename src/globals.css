@@ -1889,24 +1889,29 @@ a {
   .hud-stats {
     flex: 0 1 auto;
     flex-direction: column;
-    gap: 4px;
+    gap: 8px;
   }
   .hud-stat {
-    flex-direction: row;
-    align-items: baseline;
-    gap: 6px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
     text-shadow: 0 0 4px #000;
   }
   .hud-stat .l {
     color: var(--ink-dim);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+  }
+  .hud-stat .v {
+    font-size: 15px;
   }
   .hud-actions {
     pointer-events: auto;
   }
   .hud-actions .btn {
     max-width: none;
-    padding: 8px 12px;
-    font-size: 8px;
+    padding: 12px 18px;
+    font-size: 11px;
     background: rgba(5, 5, 7, 0.7);
   }
   .crt,
@@ -2098,6 +2103,39 @@ a {
   justify-content: center;
   margin-top: 18px;
   flex-wrap: wrap;
+}
+/* Poca altura (móvil en horizontal): el modal cabe o hace scroll, con botones en rejilla */
+@media (max-height: 520px) {
+  .modal-bd {
+    padding: 8px;
+    overflow: auto;
+    align-items: safe center;
+  }
+  .modal {
+    padding: 14px 18px;
+  }
+  .modal h2 {
+    font-size: 16px;
+    margin-bottom: 6px;
+  }
+  .modal .final {
+    font-size: 24px;
+    margin: 6px 0 4px;
+  }
+  .modal .input-row {
+    margin: 8px 0 4px;
+  }
+  .modal .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .modal .actions .btn {
+    justify-content: center;
+    padding: 8px 10px;
+    font-size: 9px;
+  }
 }
 .toast-saved {
   font-family: var(--pixel);
