@@ -84,18 +84,31 @@ export class FullscreenService {
     return () => this.document.removeEventListener('pointerup', tryEnter, true);
   }
 
-  /** Sale de pantalla completa y libera la orientación; no hace nada si no hay elemento. */
+  /**
+   * Sale de pantalla completa y devuelve el móvil a vertical (bloqueo `portrait`, que solo se
+   * admite en pantalla completa o PWA) antes de liberar la orientación, que vuelve a seguir el
+   * acelerómetro. Sin pantalla completa ni bloqueo previo solo libera.
+   */
   async exit(): Promise<void> {
+    const fullscreen = !!this.document.fullscreenElement;
+    if (fullscreen || this.standalone()) {
+      try {
+        await this.orientation()?.lock?.('portrait');
+      } catch {
+        // Sin soporte o rechazado: se libera igualmente.
+      }
+    }
+    if (fullscreen) {
+      try {
+        await this.document.exitFullscreen();
+      } catch {
+        // Ya había salido.
+      }
+    }
     try {
       this.orientation()?.unlock?.();
     } catch {
       // Ignorado.
-    }
-    if (!this.document.fullscreenElement) return;
-    try {
-      await this.document.exitFullscreen();
-    } catch {
-      // Ya había salido.
     }
   }
 
