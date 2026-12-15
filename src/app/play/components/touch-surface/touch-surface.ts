@@ -110,7 +110,7 @@ export class TouchSurfaceComponent {
   protected onDown(e: PointerEvent): void {
     if (this.disabled()) return;
     const g = this.gestures();
-    const role = this.roleFor(g, e);
+    const role = this.roleFor(g);
     if (!role) return;
     const el = this.host.nativeElement;
     if (typeof el.setPointerCapture === 'function') el.setPointerCapture(e.pointerId);
@@ -138,7 +138,13 @@ export class TouchSurfaceComponent {
     const g = this.gestures();
     if (g.scheme === 'swipe') this.moveSwipe(g, track, e);
     else if (g.scheme === 'drag-steps') this.moveDrag(g, track, e);
-    else if (g.scheme === 'joystick' && track.role === 'joystick') this.moveJoystick(track, e);
+    else if (g.scheme === 'joystick') {
+      if (track.role === 'joystick') this.moveJoystick(track, e);
+      else {
+        track.lastX = e.clientX;
+        track.lastY = e.clientY;
+      }
+    }
   }
 
   /** Fin (`commit`) o cancelación de un gesto. */
@@ -151,8 +157,11 @@ export class TouchSurfaceComponent {
     const dy = e.clientY - track.startY;
     const dt = e.timeStamp - track.startT;
     if (g.scheme === 'joystick') {
-      if (track.role === 'fire') this.keys.release(g.fire);
-      else this.releaseJoystick();
+      if (track.role === 'joystick') {
+        this.releaseJoystick();
+        this.promoteFireTrack();
+      }
+      this.releaseFireIfIdle(g.fire);
     } else if (commit && g.scheme === 'swipe') {
       if (g.tap && isTap(dx, dy, dt)) this.keys.tap(g.tap);
     } else if (commit && g.scheme === 'drag-steps') {
@@ -162,21 +171,33 @@ export class TouchSurfaceComponent {
   }
 
   // ========== Private methods ==========
-  private roleFor(g: TouchGestures, e: PointerEvent): Track['role'] | null {
+  private roleFor(g: TouchGestures): Track['role'] | null {
     switch (g.scheme) {
       case 'swipe':
         return 'swipe';
       case 'drag-steps':
         return 'drag';
       case 'joystick': {
-        const rect = this.host.nativeElement.getBoundingClientRect();
-        if (e.clientX - rect.left >= rect.width / 2) return 'fire';
+        // Primer dedo en cualquier punto = joystick; los siguientes disparan.
         const hasJoystick = [...this.tracks.values()].some((t) => t.role === 'joystick');
-        return hasJoystick ? null : 'joystick';
+        return hasJoystick ? 'fire' : 'joystick';
       }
       default:
         return null;
     }
+  }
+
+  /** Si se levanta el joystick, un dedo de disparo pasa a ser el joystick (origen: donde está ahora). */
+  private promoteFireTrack() {
+    const next = [...this.tracks.values()].find((t) => t.role === 'fire');
+    if (!next) return;
+    next.role = 'joystick';
+    next.originX = next.lastX;
+    next.originY = next.lastY;
+  }
+
+  private releaseFireIfIdle(code: string) {
+    if (![...this.tracks.values()].some((t) => t.role === 'fire')) this.keys.release(code);
   }
 
   /** Cada swipe emite una pulsación y reinicia el origen, así se encadenan giros sin levantar el dedo. */
