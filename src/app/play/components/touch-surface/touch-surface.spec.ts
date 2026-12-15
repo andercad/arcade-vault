@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import type { TouchGestures } from '@/lib/game-engine';
+import { AIM_EVENT, type TouchGestures } from '@/lib/game-engine';
 import { DRAG_STEP_PX, JOY_DEADZONE_PX, SWIPE_MIN_PX } from '../../utils/gestures';
 import { TouchSurfaceComponent } from './touch-surface';
 
@@ -19,9 +19,6 @@ const DRAG: TouchGestures = {
 };
 const JOY: TouchGestures = {
   scheme: 'joystick',
-  left: 'ArrowLeft',
-  right: 'ArrowRight',
-  up: 'ArrowUp',
   fire: 'Space',
 };
 
@@ -32,16 +29,21 @@ const OFF = JOY_DEADZONE_PX + 4;
 
 describe('TouchSurfaceComponent', () => {
   let log: string[];
+  let aims: (number | null)[];
+  const aimListener = (e: Event) => aims.push((e as CustomEvent<number | null>).detail);
   const listener = (e: Event) =>
     log.push(`${e.type === 'keydown' ? '↓' : '↑'}${(e as KeyboardEvent).code}`);
 
   beforeEach(() => {
     log = [];
+    aims = [];
+    window.addEventListener(AIM_EVENT, aimListener);
     window.addEventListener('keydown', listener);
     window.addEventListener('keyup', listener);
   });
 
   afterEach(() => {
+    window.removeEventListener(AIM_EVENT, aimListener);
     window.removeEventListener('keydown', listener);
     window.removeEventListener('keyup', listener);
   });
@@ -203,28 +205,23 @@ describe('TouchSurfaceComponent', () => {
   });
 
   describe('joystick', () => {
-    it('mitad izquierda: girar y empuje se mantienen y se sueltan al levantar', () => {
+    it('mitad izquierda: apunta al dedo y suelta (null) al levantar, sin teclas de flecha', () => {
       const s = setup(JOY);
       s.down(1, LEFT_X, 300);
-      s.move(1, LEFT_X - OFF, 300 - OFF);
-      expect(log).toEqual(['↓ArrowLeft', '↓ArrowUp']);
-      s.up(1, LEFT_X - OFF, 300 - OFF);
-      expect(log.slice(2).sort()).toEqual(['↑ArrowLeft', '↑ArrowUp']);
-    });
-
-    it('cambiar de lado suelta una tecla y pulsa la otra', () => {
-      const s = setup(JOY);
-      s.down(1, LEFT_X, 300);
-      s.move(1, LEFT_X - OFF, 300);
+      s.move(1, LEFT_X, 300 - OFF);
+      expect(aims.at(-1)).toBeCloseTo(-Math.PI / 2);
       s.move(1, LEFT_X + OFF, 300);
-      expect(log).toEqual(['↓ArrowLeft', '↑ArrowLeft', '↓ArrowRight']);
+      expect(aims.at(-1)).toBeCloseTo(0);
+      s.up(1, LEFT_X + OFF, 300);
+      expect(aims.at(-1)).toBeNull();
+      expect(log).toEqual([]);
     });
 
-    it('dentro de la zona muerta no emite', () => {
+    it('dentro de la zona muerta no apunta', () => {
       const s = setup(JOY);
       s.down(1, LEFT_X, 300);
       s.move(1, LEFT_X + JOY_DEADZONE_PX, 300);
-      expect(log).toEqual([]);
+      expect(aims.every((a) => a === null)).toBe(true);
     });
 
     it('mitad derecha: disparo mientras el dedo está puesto', () => {
@@ -233,6 +230,7 @@ describe('TouchSurfaceComponent', () => {
       expect(log).toEqual(['↓Space']);
       s.up(1, RIGHT_X, 300);
       expect(log).toEqual(['↓Space', '↑Space']);
+      expect(aims).toEqual([]);
     });
 
     it('multitáctil: joystick y disparo a la vez', () => {
@@ -240,19 +238,20 @@ describe('TouchSurfaceComponent', () => {
       s.down(1, LEFT_X, 300);
       s.move(1, LEFT_X + OFF, 300);
       s.down(2, RIGHT_X, 300);
-      expect(log).toEqual(['↓ArrowRight', '↓Space']);
+      expect(log).toEqual(['↓Space']);
       s.up(2, RIGHT_X, 300);
-      expect(log).toEqual(['↓ArrowRight', '↓Space', '↑Space']);
-      s.move(1, LEFT_X + OFF, 300 - OFF);
-      expect(log.at(-1)).toBe('↓ArrowUp');
+      expect(log).toEqual(['↓Space', '↑Space']);
+      s.move(1, LEFT_X, 300 + OFF);
+      expect(aims.at(-1)).toBeCloseTo(Math.PI / 2);
     });
 
     it('un segundo dedo en la mitad izquierda no crea otro joystick', () => {
       const s = setup(JOY);
       s.down(1, LEFT_X, 300);
+      aims.length = 0;
       s.down(2, LEFT_X + 10, 300);
       s.move(2, LEFT_X - OFF, 300);
-      expect(log).toEqual([]);
+      expect(aims).toEqual([]);
     });
 
     it('muestra el joystick visual solo mientras hay dedo', () => {
@@ -277,11 +276,12 @@ describe('TouchSurfaceComponent', () => {
       return s;
     }
     const released = () => log.sort();
-    const ALL = ['↑ArrowLeft', '↑ArrowUp', '↑Space'];
+    const ALL = ['↑Space'];
 
     it('disabled a mitad de gesto', () => {
       holdAll().setDisabled(true);
       expect(released()).toEqual(ALL);
+      expect(aims.at(-1)).toBeNull();
     });
 
     it('blur de la ventana', () => {
@@ -299,7 +299,8 @@ describe('TouchSurfaceComponent', () => {
     it('pointercancel del joystick', () => {
       const s = holdAll();
       s.cancel(1, LEFT_X, 300);
-      expect(released()).toEqual(['↑ArrowLeft', '↑ArrowUp']);
+      expect(released()).toEqual([]);
+      expect(aims.at(-1)).toBeNull();
     });
 
     it('al destruirse', () => {

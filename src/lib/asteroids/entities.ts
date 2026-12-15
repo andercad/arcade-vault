@@ -132,6 +132,10 @@ export class Asteroid {
 }
 
 // ── Ship ─────────────────────────────────────────────────────────────────────
+/** Giro (rad/s) al apuntar con el dedo: más rápido que el teclado para seguirlo bien. */
+const AIM_ROT = 6;
+/** Semiángulo (rad) dentro del cual la nave empuja al apuntar. */
+const AIM_THRUST_CONE = Math.PI / 3;
 export class Ship {
   x = W / 2;
   y = H / 2;
@@ -159,7 +163,11 @@ export class Ship {
     this.dead = false;
   }
 
-  update(dt: number, keys: Keys) {
+  /**
+   * @param aim ángulo objetivo del joystick táctil (rad) o `null`. Con `aim` la nave gira por el
+   * camino corto hacia él y empuja cuando está alineada (< 60°); si no, manda el teclado.
+   */
+  update(dt: number, keys: Keys, aim: number | null = null) {
     if (this.dead) return;
     if (this.invincible > 0) this.invincible -= dt;
     if (this.shootCooldown > 0) this.shootCooldown -= dt;
@@ -173,6 +181,12 @@ export class Ship {
     if (keys['ArrowRight']) this.angle += ROT * dt;
 
     this.thrusting = !!keys['ArrowUp'];
+    if (aim !== null) {
+      const diff = Math.atan2(Math.sin(aim - this.angle), Math.cos(aim - this.angle));
+      const step = AIM_ROT * dt;
+      this.angle += Math.abs(diff) <= step ? diff : Math.sign(diff) * step;
+      this.thrusting = this.thrusting || Math.abs(diff) < AIM_THRUST_CONE;
+    }
     if (this.thrusting) {
       this.vx += Math.cos(this.angle) * THRUST * dt;
       this.vy += Math.sin(this.angle) * THRUST * dt;

@@ -48,14 +48,12 @@ export function dragSteps(delta: number): { steps: number; remainder: number } {
   return { steps, remainder: delta - steps * DRAG_STEP_PX };
 }
 
-/** Teclas del joystick activas para un desplazamiento desde su centro (fuera de la zona muerta). */
-export function joystickKeys(
-  dx: number,
-  dy: number,
-): { left: boolean; right: boolean; up: boolean } {
-  return {
-    left: dx < -JOY_DEADZONE_PX,
-    right: dx > JOY_DEADZONE_PX,
-    up: dy < -JOY_DEADZONE_PX,
-  };
+/**
+ * Ángulo objetivo (rad; 0 = derecha, π/2 = abajo, como el canvas) del joystick de apuntado para un
+ * desplazamiento desde su centro.
+ * @returns el ángulo, o `null` dentro de la zona muerta.
+ */
+export function joystickAim(dx: number, dy: number): number | null {
+  if (Math.hypot(dx, dy) <= JOY_DEADZONE_PX) return null;
+  return Math.atan2(dy, dx);
 }

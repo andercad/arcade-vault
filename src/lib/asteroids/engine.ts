@@ -1,3 +1,4 @@
+import { AIM_EVENT } from '../game-engine';
 import { H, POINTS, TRIPLE_DURATION, W } from './constants';
 import { Asteroid, Bullet, Particle, PowerUp, Ship, type Keys } from './entities';
 import { DEFAULT_SKIN, SKINS, type Skin } from './skins';
@@ -53,8 +54,11 @@ export function createAsteroidsGame(
   // ── Input ─────────────────────────────────────────────────────────────────
   const keys: Keys = {};
   const justPressed: Keys = {};
+  /** Ángulo objetivo del joystick táctil; `null` sin dedo. */
+  let aim: number | null = null;
 
   function clearKeys() {
+    aim = null;
     for (const k of Object.keys(keys)) delete keys[k];
     for (const k of Object.keys(justPressed)) delete justPressed[k];
   }
@@ -90,6 +94,11 @@ export function createAsteroidsGame(
 
   function onBlur() {
     clearKeys();
+  }
+
+  function onAim(e: Event) {
+    const a = (e as CustomEvent<number | null>).detail;
+    aim = typeof a === 'number' && Number.isFinite(a) && !paused && state !== 'gameover' ? a : null;
   }
 
   // ── Estado de partida ─────────────────────────────────────────────────────
@@ -231,7 +240,7 @@ export function createAsteroidsGame(
       bullets.push(...ship.tryShoot());
     }
 
-    ship.update(dt, keys);
+    ship.update(dt, keys, aim);
     bullets.forEach((b) => b.update(dt));
     asteroids.forEach((a) => a.update(dt));
     particles.forEach((p) => p.update(dt));
@@ -378,6 +387,7 @@ export function createAsteroidsGame(
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
+    window.addEventListener(AIM_EVENT, onAim);
     notify();
     rafId = requestAnimationFrame(loop);
   }
@@ -388,6 +398,7 @@ export function createAsteroidsGame(
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);
     window.removeEventListener('blur', onBlur);
+    window.removeEventListener(AIM_EVENT, onAim);
     clearKeys();
   }
 

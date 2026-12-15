@@ -9,7 +9,7 @@ import {
   dragSteps,
   isFlick,
   isTap,
-  joystickKeys,
+  joystickAim,
 } from './gestures';
 
 describe('gestures', () => {
@@ -92,31 +92,24 @@ describe('gestures', () => {
     });
   });
 
-  describe('joystickKeys', () => {
+  describe('joystickAim', () => {
     const off = JOY_DEADZONE_PX + 1;
 
-    it('dentro de la zona muerta no hay teclas (incluido el borde)', () => {
-      expect(joystickKeys(0, 0)).toEqual({ left: false, right: false, up: false });
-      expect(joystickKeys(JOY_DEADZONE_PX, -JOY_DEADZONE_PX)).toEqual({
-        left: false,
-        right: false,
-        up: false,
-      });
+    it('dentro de la zona muerta no apunta (incluido el borde)', () => {
+      expect(joystickAim(0, 0)).toBeNull();
+      expect(joystickAim(JOY_DEADZONE_PX, 0)).toBeNull();
     });
 
-    it('izquierda, derecha y arriba', () => {
-      expect(joystickKeys(-off, 0)).toEqual({ left: true, right: false, up: false });
-      expect(joystickKeys(off, 0)).toEqual({ left: false, right: true, up: false });
-      expect(joystickKeys(0, -off)).toEqual({ left: false, right: false, up: true });
+    it('devuelve el ángulo de canvas: derecha 0, abajo π/2, izquierda π, arriba -π/2', () => {
+      expect(joystickAim(off, 0)).toBeCloseTo(0);
+      expect(joystickAim(0, off)).toBeCloseTo(Math.PI / 2);
+      expect(joystickAim(-off, 0)).toBeCloseTo(Math.PI);
+      expect(joystickAim(0, -off)).toBeCloseTo(-Math.PI / 2);
     });
 
-    it('combinaciones: girar y empuje a la vez', () => {
-      expect(joystickKeys(-off, -off)).toEqual({ left: true, right: false, up: true });
-      expect(joystickKeys(off, -off)).toEqual({ left: false, right: true, up: true });
-    });
-
-    it('hacia abajo no activa nada', () => {
-      expect(joystickKeys(0, off)).toEqual({ left: false, right: false, up: false });
+    it('apunta en diagonal y también hacia abajo', () => {
+      expect(joystickAim(off, -off)).toBeCloseTo(-Math.PI / 4);
+      expect(joystickAim(-off, off)).toBeCloseTo((3 * Math.PI) / 4);
     });
   });
 });
