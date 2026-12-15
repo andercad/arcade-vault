@@ -1765,6 +1765,22 @@ a {
   }
 }
 
+/* Pantalla completa sobre .av-player: fondo propio, sin márgenes y canvas al alto restante */
+.av-player:fullscreen {
+  max-width: none;
+  margin: 0;
+  padding: 12px 16px;
+  background: var(--bg);
+  overflow: auto;
+}
+.av-player:fullscreen .player-hud {
+  margin-bottom: 12px;
+}
+.av-player:fullscreen .crt {
+  /* 100vh − HUD (con su margen) − marco CRT (padding y pie) − padding del contenedor */
+  --game-h: max(200px, calc(100vh - 190px));
+}
+
 .crt-content {
   position: absolute;
   inset: 0;

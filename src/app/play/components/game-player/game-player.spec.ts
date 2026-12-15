@@ -11,6 +11,7 @@ import { PendingScoreStore } from '@shared/services/pending-score.store';
 import { ScoresService } from '@shared/services/scores.service';
 import { SessionService } from '@shared/services/session.service';
 import { CoarsePointerService } from '../../services/coarse-pointer';
+import { FullscreenService } from '../../services/fullscreen';
 import { GameCanvasComponent } from '../game-canvas/game-canvas';
 import { GamePlayerComponent } from './game-player';
 
@@ -20,6 +21,12 @@ const savePending = vi.fn();
 const network = { online: signal(true) };
 const session = { user: signal<SessionUser | null>(null), loading: signal(false) };
 const coarse = signal(false);
+const fullscreen = {
+  supported: signal(true),
+  active: signal(false),
+  enter: vi.fn(async (_el: HTMLElement, _o: string) => undefined),
+  exit: vi.fn(async () => undefined),
+};
 const USER: SessionUser = { id: 'u1', name: 'ANDER', avatarUrl: null, hasPassword: true };
 
 /** Canvas falso: jsdom no tiene canvas 2D, y aquí solo importa la API del reproductor. */
@@ -51,6 +58,10 @@ describe('GamePlayerComponent', () => {
   beforeEach(() => {
     localStorage.clear();
     coarse.set(false);
+    fullscreen.supported.set(true);
+    fullscreen.active.set(false);
+    fullscreen.enter.mockClear();
+    fullscreen.exit.mockClear();
     // jsdom no implementa el <dialog> modal: se simula open y el evento close.
     HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
       this.setAttribute('open', '');
@@ -77,6 +88,7 @@ describe('GamePlayerComponent', () => {
         { provide: PendingScoreStore, useValue: { save: savePending } },
         { provide: NetworkStatusService, useValue: network },
         { provide: CoarsePointerService, useValue: { coarse } },
+        { provide: FullscreenService, useValue: fullscreen },
       ],
     });
   });
@@ -451,6 +463,47 @@ describe('GamePlayerComponent', () => {
       finish(600);
       expect(submitScore).toHaveBeenCalledTimes(2);
       expect(submitScore).toHaveBeenLastCalledWith('snake', 600);
+    });
+  });
+  describe('pantalla completa', () => {
+    const fsButton = (el: HTMLElement) =>
+      [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
+        b.textContent?.includes('PANTALLA COMPLETA'),
+      );
+
+    it('sin soporte no hay botón', () => {
+      fullscreen.supported.set(false);
+      const { el } = setup();
+      expect(fsButton(el)).toBeUndefined();
+    });
+
+    it('con soporte muestra el botón y entra en .av-player con landscape (juego ancho)', () => {
+      const { el, click } = setup('asteroids');
+      expect(fsButton(el)?.textContent?.trim()).toBe('PANTALLA COMPLETA');
+      click('PANTALLA COMPLETA');
+      expect(fullscreen.enter).toHaveBeenCalledWith(el.querySelector('.av-player'), 'landscape');
+    });
+
+    it('pide portrait en un juego alto', () => {
+      const { click } = setup('tetris');
+      click('PANTALLA COMPLETA');
+      expect(fullscreen.enter.mock.calls[0][1]).toBe('portrait');
+    });
+
+    it('el texto sigue a active y el clic con active sale', () => {
+      const { fixture, el, click } = setup();
+      fullscreen.active.set(true);
+      fixture.detectChanges();
+      expect(fsButton(el)?.textContent?.trim()).toBe('SALIR DE PANTALLA COMPLETA');
+      click('SALIR DE PANTALLA COMPLETA');
+      expect(fullscreen.exit).toHaveBeenCalled();
+      expect(fullscreen.enter).not.toHaveBeenCalled();
+    });
+
+    it('al destruir el reproductor sale de pantalla completa', () => {
+      const { fixture } = setup();
+      fixture.destroy();
+      expect(fullscreen.exit).toHaveBeenCalled();
     });
   });
 });

@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   effect,
   inject,
   input,
@@ -23,6 +24,7 @@ import { ScoresService } from '@shared/services/scores.service';
 import { SessionService } from '@shared/services/session.service';
 import { GameCanvasComponent, type GameControl } from '../game-canvas/game-canvas';
 import { CoarsePointerService } from '../../services/coarse-pointer';
+import { FullscreenService, type LockOrientation } from '../../services/fullscreen';
 import { ControlsHelpComponent } from '../controls-help/controls-help';
 import { TouchSurfaceComponent } from '../touch-surface/touch-surface';
 
@@ -71,9 +73,11 @@ export class GamePlayerComponent {
   private readonly pendingScore = inject(PendingScoreStore);
   private readonly network = inject(NetworkStatusService);
   protected readonly coarsePointer = inject(CoarsePointerService);
+  protected readonly fullscreen = inject(FullscreenService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly canvas = viewChild.required<GameControl>('canvas');
   private readonly controlsHelp = viewChild<ControlsHelpComponent>('help');
+  private readonly playerEl = viewChild.required<ElementRef<HTMLElement>>('player');
   /** La pausa la puso la ayuda (y solo entonces la reanuda al cerrarse). */
   private pausedByHelp = false;
   /**
@@ -125,12 +129,18 @@ export class GamePlayerComponent {
   );
   protected readonly paused = computed(() => this.snap().status === 'paused');
   protected readonly portrait = computed(() => this.definition().height > this.definition().width);
+  /** Orientación a bloquear: `landscape` si el juego es más ancho que alto, si no `portrait`. */
+  private readonly orientation = computed<LockOrientation>(() =>
+    this.definition().width > this.definition().height ? 'landscape' : 'portrait',
+  );
   protected readonly aspectRatio = computed(
     () => this.definition().width / this.definition().height,
   );
 
   // ========== Lifecycle ==========
   constructor() {
+    // Al salir de la ruta se sale de pantalla completa y se libera la orientación.
+    this.destroyRef.onDestroy(() => void this.fullscreen.exit());
     // Táctil: la primera visita a cada juego abre la ayuda sola.
     effect(() => {
       const help = this.controlsHelp();
@@ -152,6 +162,12 @@ export class GamePlayerComponent {
   protected togglePause(): void {
     if (this.paused()) this.canvas().resume();
     else this.canvas().pause();
+  }
+
+  /** Entra a pantalla completa (`.av-player`, orientación según la proporción) o sale de ella. */
+  protected toggleFullscreen(): void {
+    if (this.fullscreen.active()) void this.fullscreen.exit();
+    else void this.fullscreen.enter(this.playerEl().nativeElement, this.orientation());
   }
 
   /** El motor avisa del final vía `gameOver`. */

@@ -11,7 +11,7 @@
   </label>
 </ng-template>
 
-<div class="av-player fade-in">
+<div #player class="av-player fade-in">
   <div class="player-hud">
     <div class="hud-stats">
       <div class="hud-stat">
@@ -39,6 +39,11 @@
       <button type="button" class="btn magenta" (click)="finish()">FIN</button>
       <button type="button" class="btn" (click)="openControls()">CONTROLES</button>
       <a [routerLink]="['/juegos', game().id]" class="btn ghost">SALIR</a>
+      @if (fullscreen.supported()) {
+        <button type="button" class="btn cyan" (click)="toggleFullscreen()">
+          {{ fullscreen.active() ? 'SALIR DE PANTALLA COMPLETA' : 'PANTALLA COMPLETA' }}
+        </button>
+      }
     </div>
   </div>
 
