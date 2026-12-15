@@ -6,6 +6,7 @@ import type { GameSnapshot } from '@/lib/game-engine';
 import type { GameDefinition } from '@/lib/game-registry';
 import type { Game } from '@/lib/games';
 import type { SessionUser } from '@shared/models/session';
+import { NetworkStatusService } from '@shared/services/network-status.service';
 import { PendingScoreStore } from '@shared/services/pending-score.store';
 import { ScoresService } from '@shared/services/scores.service';
 import { SessionService } from '@shared/services/session.service';
@@ -15,6 +16,7 @@ import { GamePlayerComponent } from './game-player';
 const calls: string[] = [];
 const submitScore = vi.fn<(id: string, score: number) => Observable<void>>();
 const savePending = vi.fn();
+const network = { online: signal(true) };
 const session = { user: signal<SessionUser | null>(null), loading: signal(false) };
 const USER: SessionUser = { id: 'u1', name: 'ANDER', avatarUrl: null, hasPassword: true };
 
@@ -50,6 +52,7 @@ describe('GamePlayerComponent', () => {
     submitScore.mockReset().mockReturnValue(of(undefined));
     session.user.set(null);
     session.loading.set(false);
+    network.online.set(true);
     TestBed.overrideComponent(GamePlayerComponent, {
       remove: { imports: [GameCanvasComponent] },
       add: { imports: [GameCanvasStub] },
@@ -60,6 +63,7 @@ describe('GamePlayerComponent', () => {
         { provide: SessionService, useValue: session },
         { provide: ScoresService, useValue: { submitScore } },
         { provide: PendingScoreStore, useValue: { save: savePending } },
+        { provide: NetworkStatusService, useValue: network },
       ],
     });
   });
@@ -247,6 +251,33 @@ describe('GamePlayerComponent', () => {
       expect(submitScore).toHaveBeenLastCalledWith('snake', 42);
       expect(el.querySelector('[role="alert"]')).toBeNull();
       expect(el.querySelector('.modal')!.textContent).toContain('PUNTUACIÓN GUARDADA');
+    });
+
+    it('error sin red: mensaje SIN CONEXIÓN · NO SE GUARDÓ con role=alert y sin reintento', () => {
+      session.user.set(USER);
+      network.online.set(false);
+      submitScore.mockReturnValueOnce(throwError(() => new Error('x')));
+      const { el, finish } = setup('snake');
+      finish(42);
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+        'SIN CONEXIÓN · NO SE GUARDÓ',
+      );
+      expect(el.querySelector('.modal')!.textContent).not.toContain('REINTENTA');
+      expect(
+        Array.from(el.querySelectorAll('.modal button')).some((b) =>
+          b.textContent?.includes('GUARDAR PUNTUACIÓN'),
+        ),
+      ).toBe(false);
+      expect(submitScore).toHaveBeenCalledTimes(1);
+    });
+
+    it('error con red: sigue el mensaje de reintento', () => {
+      session.user.set(USER);
+      submitScore.mockReturnValueOnce(throwError(() => new Error('x')));
+      const { el, finish } = setup('snake');
+      finish(42);
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain('REINTENTA');
+      expect(el.querySelector('[role="alert"]')?.textContent).not.toContain('SIN CONEXIÓN');
     });
 
     it('el invitado no llama al servidor y ve el aviso', () => {

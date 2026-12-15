@@ -20,11 +20,18 @@
       }
     },
     {
+      "name": "game-sprites",
+      "installMode": "prefetch",
+      "resources": {
+        "files": ["/games/**/*.(png|jpg|svg)"]
+      }
+    },
+    {
       "name": "assets",
       "installMode": "lazy",
       "updateMode": "prefetch",
       "resources": {
-        "files": ["/games/**", "/icons/**", "/media/**", "/**/*.(png|jpg|svg|mp3|woff2)"]
+        "files": ["/icons/**", "/media/**", "/**/*.(png|jpg|svg|woff2)"]
       }
     }
   ],

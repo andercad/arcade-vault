@@ -102,6 +102,9 @@
               }
             }
           </div>
+          @if (saveState() === 'offline') {
+            <div role="alert" class="pixel save-error">SIN CONEXIÓN · NO SE GUARDÓ</div>
+          }
           @if (saveState() === 'error') {
             <div role="alert" class="pixel save-error">NO SE PUDO GUARDAR · REINTENTA</div>
             <div class="input-row">
