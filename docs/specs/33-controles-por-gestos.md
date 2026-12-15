@@ -1,6 +1,6 @@
 # SPEC 33 — Controles por gestos y ayuda de controles
 
-> **Estado:** 🟢 Aprobado
+> **Estado:** ✅ Implementado
 >
 > **Depende de:** SPEC 12 (controles táctiles), SPEC 13 (Gamepad MK-II, que se retira), SPEC 24 (reproductor Angular), SPEC 29 (Angular en la raíz)
 >
@@ -237,32 +237,32 @@ Extensión: un esquema nuevo = una variante de la unión `TouchGestures` + un ma
 
 ## Criterios de aceptación
 
-- [ ] Con `pointer: coarse` no se pinta ningún botón de mando en el reproductor.
-- [ ] Asteroids: con el joystick a la izquierda la nave gira y acelera, y a la vez se puede disparar tocando la derecha.
-- [ ] Tetris: tap gira, el arrastre lateral mueve, el arrastre abajo baja y el swipe rápido abajo hace caída.
-- [ ] Arkanoid: la pala sigue al dedo y un tap lanza; en escritorio sigue al ratón.
-- [ ] Snake: los swipes cambian la dirección y se encadenan sin levantar el dedo.
-- [ ] Frogger: un swipe = un salto en esa dirección; tap = salto arriba.
-- [ ] En pausa o fin, los gestos no actúan sobre el juego y no queda ninguna tecla mantenida.
-- [ ] Al cambiar de pestaña con el dedo en el joystick no queda ninguna tecla pegada.
-- [ ] En escritorio los controles de teclado de los 5 juegos no cambian.
-- [ ] El botón CONTROLES existe en los 5 juegos y muestra los controles de teclado y táctiles de ese juego.
-- [ ] Abrir la ayuda pausa la partida y cerrarla reanuda solo si la pausó ella.
-- [ ] En táctil, la ayuda se abre sola la primera vez por juego y no vuelve a abrirse tras recargar.
-- [ ] Con el canvas a 390×844 vertical, el canvas es más alto que con el MK-II y no hay scroll.
-- [ ] No queda código ni CSS del MK-II (`touch-controls`, `touch-pad-button`, `.gp`).
-- [ ] Un `GameDefinition` sin `touchGestures` o `controlsHelp` no compila.
-- [ ] `npm run perf` ≥58 FPS con CPU ×6 en los 5 juegos.
-- [ ] `ng build && ng test --watch=false && ng lint` OK.
+- [x] Con `pointer: coarse` no se pinta ningún botón de mando en el reproductor.
+- [x] Asteroids: con el joystick a la izquierda la nave gira y acelera, y a la vez se puede disparar tocando la derecha.
+- [x] Tetris: tap gira, el arrastre lateral mueve, el arrastre abajo baja y el swipe rápido abajo hace caída.
+- [x] Arkanoid: la pala sigue al dedo y un tap lanza; en escritorio sigue al ratón.
+- [x] Snake: los swipes cambian la dirección y se encadenan sin levantar el dedo.
+- [x] Frogger: un swipe = un salto en esa dirección; tap = salto arriba.
+- [x] En pausa o fin, los gestos no actúan sobre el juego y no queda ninguna tecla mantenida.
+- [x] Al cambiar de pestaña con el dedo en el joystick no queda ninguna tecla pegada.
+- [x] En escritorio los controles de teclado de los 5 juegos no cambian.
+- [x] El botón CONTROLES existe en los 5 juegos y muestra los controles de teclado y táctiles de ese juego.
+- [x] Abrir la ayuda pausa la partida y cerrarla reanuda solo si la pausó ella.
+- [x] En táctil, la ayuda se abre sola la primera vez por juego y no vuelve a abrirse tras recargar.
+- [x] Con el canvas a 390×844 vertical, el canvas es más alto que con el MK-II y no hay scroll.
+- [x] No queda código ni CSS del MK-II (`touch-controls`, `touch-pad-button`, `.gp`).
+- [x] Un `GameDefinition` sin `touchGestures` o `controlsHelp` no compila.
+- [x] `npm run perf` ≥58 FPS con CPU ×6 en los 5 juegos.
+- [x] `ng build && ng test --watch=false && ng lint` OK.
 
 ### Accesibilidad (WCAG 2.2 AA)
 
-- [ ] CONTROLES es un `<button>` nativo alcanzable con Tab, con nombre visible y objetivo ≥24×24 px.
-- [ ] El diálogo usa `<dialog>` con `showModal()`, `aria-labelledby` al título, foco inicial dentro y foco devuelto a CONTROLES al cerrar.
-- [ ] Esc cierra el diálogo y no llega al motor (no alterna la pausa).
-- [ ] Los textos del diálogo usan `--ink`/`--ink-dim` (contraste ≥4.5:1), nunca `--ink-faint`.
-- [ ] La capa táctil y el joystick son `aria-hidden` (solo puntero); el teclado sigue como alternativa completa.
-- [ ] El diálogo se lee en orden lógico: título, lista Táctil, lista Teclado y botón.
+- [x] CONTROLES es un `<button>` nativo alcanzable con Tab, con nombre visible y objetivo ≥24×24 px.
+- [x] El diálogo usa `<dialog>` con `showModal()`, `aria-labelledby` al título, foco inicial dentro y foco devuelto a CONTROLES al cerrar.
+- [x] Esc cierra el diálogo y no llega al motor (no alterna la pausa).
+- [x] Los textos del diálogo usan `--ink`/`--ink-dim` (contraste ≥4.5:1), nunca `--ink-faint`.
+- [x] La capa táctil y el joystick son `aria-hidden` (solo puntero); el teclado sigue como alternativa completa.
+- [x] El diálogo se lee en orden lógico: título, lista Táctil, lista Teclado y botón.
 
 ## Plan de tests
 
