@@ -190,7 +190,7 @@ describe('GamePlayerComponent', () => {
 
   it('JUGAR DE NUEVO reinicia el motor y cierra el modal', () => {
     const { el, finish, click } = setup();
-    finish(10);
+    finish(500);
     click('JUGAR DE NUEVO');
     expect(calls).toContain('restart');
     expect(el.querySelector('.modal-bd')).toBeNull();
@@ -344,7 +344,7 @@ describe('GamePlayerComponent', () => {
       const pending = new Subject<void>();
       submitScore.mockReturnValue(pending);
       const { el, fixture, finish } = setup();
-      finish(5);
+      finish(500);
       expect(el.querySelector('.modal')!.textContent).toContain('GUARDANDO');
       pending.next();
       pending.complete();
@@ -394,7 +394,7 @@ describe('GamePlayerComponent', () => {
 
     it('el invitado no llama al servidor y ve el aviso', () => {
       const { el, finish } = setup();
-      finish(10);
+      finish(500);
       expect(submitScore).not.toHaveBeenCalled();
       expect(el.querySelector('.modal')!.textContent).toContain(
         'INICIA SESIÓN PARA GUARDAR TU PUNTUACIÓN',
@@ -421,21 +421,36 @@ describe('GamePlayerComponent', () => {
 
     it('una segunda partida de invitado vuelve a guardar (sustituye)', () => {
       const { finish, click } = setup('snake');
-      finish(10);
+      finish(500);
       click('JUGAR DE NUEVO');
-      finish(20);
+      finish(600);
       expect(savePending).toHaveBeenCalledTimes(2);
-      expect(savePending).toHaveBeenLastCalledWith(expect.objectContaining({ score: 20 }));
+      expect(savePending).toHaveBeenLastCalledWith(expect.objectContaining({ score: 600 }));
+    });
+
+    it('por debajo del mínimo: no guarda y avisa', () => {
+      session.user.set(USER);
+      const a = setup('snake');
+      a.finish(29);
+      expect(submitScore).not.toHaveBeenCalled();
+      expect(a.el.querySelector('.modal')!.textContent).toContain('MÍNIMO 30 PUNTOS');
+    });
+
+    it('invitado bajo el mínimo: no deja pendiente', () => {
+      const { el, finish } = setup('snake');
+      finish(29);
+      expect(savePending).not.toHaveBeenCalled();
+      expect(el.querySelector('.modal')!.textContent).not.toContain('INICIA SESIÓN');
     });
 
     it('JUGAR DE NUEVO y terminar otra vez guarda la nueva partida', () => {
       session.user.set(USER);
       const { finish, click } = setup('snake');
-      finish(10);
+      finish(500);
       click('JUGAR DE NUEVO');
-      finish(20);
+      finish(600);
       expect(submitScore).toHaveBeenCalledTimes(2);
-      expect(submitScore).toHaveBeenLastCalledWith('snake', 20);
+      expect(submitScore).toHaveBeenLastCalledWith('snake', 600);
     });
   });
 });

@@ -18,7 +18,7 @@ Solo escribes specs en `docs/specs/game-jam/`. No tocas código, migraciones, `d
 - Cada juego es un **motor TypeScript sin Angular** en `src/lib/<game-id>/` (`constants.ts`, `utils.ts`, `types.ts`, `engine.ts` + `entities.ts`/`levels.ts`/`sprites.ts`/`skins.ts` si aplica). Exporta `create<Name>Game(canvas, callbacks)`.
 - Contrato común en `src/lib/game-engine.ts` (`GameEngine`, `GameSnapshot`, `GameCallbacks`, `GameOption`, `HudItem`). El juego lo cumple mediante un **adaptador** `<id>Snapshot` (snapshot → `hud[]`) en `src/lib/game-registry.ts`.
 - Alta de juego = nueva entrada en `GAME_REGISTRY` (`id`, `width`, `height`, `aria`, `options?`, `create`). **No** se crea componente Angular ni página por juego: `src/app/play/components/game-player/game-player.ts` + `src/app/play/components/game-canvas/game-canvas.ts` y la ruta `/juegos/:id/jugar` son genéricos.
-- Datos: tablas `games` y `scores` (Neon), migración seed `docs/neon/migrations/NNNN_seed_<game-id>.sql`. Guardado con `POST /api/scores` (`ScoresService`), ya invocado por `GamePlayer`.
+- Datos: tablas `games` y `scores` (Neon), migración seed `docs/neon/migrations/NNNN_seed_<game-id>.sql`. Guardado con `POST /api/scores` (`ScoresService`), ya invocado por `GamePlayer`. Cada juego necesita su puntuación mínima para guardar en `MIN_SCORE` (`src/lib/min-score.ts`; la spec core la fija según la escala de puntos del juego, ≈ una o dos acciones de puntuar).
 - Stack: Angular 22 (SSR, standalone, signals), Tailwind 4, TypeScript, Neon vía BFF Express (`src/server/`). No añadir librerías sin justificación explícita.
 
 ## Reglas obligatorias

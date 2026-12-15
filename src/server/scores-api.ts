@@ -1,5 +1,6 @@
 import { Router, type Request, type Response } from 'express';
 import { GENERIC_ERROR } from '@/lib/auth-errors';
+import { minScoreFor } from '@/lib/min-score';
 import type { DbFactory } from './db';
 import { ensureProfile } from './profiles';
 import type { AuthProviderFactory } from './neon-auth';
@@ -46,7 +47,7 @@ export function createScoresRouter(deps: ScoresDeps): Router {
       if (typeof gameId !== 'string' || !GAME_ID.test(gameId)) {
         return fail(res, 400, 'Juego no válido.');
       }
-      if (typeof score !== 'number' || !Number.isInteger(score) || score < 0) {
+      if (typeof score !== 'number' || !Number.isInteger(score) || score < 1) {
         return fail(res, 400, 'Puntuación no válida.');
       }
 
@@ -55,6 +56,7 @@ export function createScoresRouter(deps: ScoresDeps): Router {
 
       const games = (await db`select id from games where id = ${gameId}`) as { id: string }[];
       if (games.length === 0) return fail(res, 404, 'El juego no existe.');
+      if (score < minScoreFor(gameId)) return fail(res, 400, 'Puntuación demasiado baja.');
 
       const username = await ensureProfile(db, userId, { name: user.name, email: user.email });
       await db`

@@ -94,8 +94,10 @@ Cada paso lleva dos listas: **Acciones** y **Verificaciones** (observables: coma
    - **Acciones:**
      - Registrar el juego en `src/lib/game-registry.ts`.
      - Definir `touchGestures` y `controlsHelp` (solo las teclas y acciones que usa el juego).
+     - Añadir `<slug>: <mínimo>` a `MIN_SCORE` en `src/lib/min-score.ts` (puntuación mínima para guardar).
    - **Verificaciones:**
      - `/juegos/<slug>/jugar` monta el canvas.
+     - Terminar con menos de `<mínimo>` puntos muestra "MÍNIMO <mínimo> PUNTOS PARA GUARDAR" y no guarda; `POST /api/scores` con menos devuelve 400.
      - Con emulación táctil los gestos controlan el juego y CONTROLES muestra la ayuda.
 7. **Migración seed.**
    - **Acciones:**

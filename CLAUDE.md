@@ -72,6 +72,7 @@ Reutilizar antes de crear código nuevo:
 - `src/lib/game-registry.ts`: único punto de alta de juegos; UI genérica, sin ramas por juego.
 - `game-player` + `game-canvas` (`src/app/play/components/`): reproductor y canvas compartidos por todos los juegos.
 - `leaderboard`, `game-card`, `game-library`, `score-empty`, `data-error`, `hall-of-fame`: UI de scores/listados genérica.
+- `src/lib/min-score.ts`: `MIN_SCORE`/`minScoreFor(gameId)`, puntuación mínima para guardar por juego (sin entrada ≥1). La usan `game-player` (no guarda ni deja pendiente por debajo; modal "MÍNIMO N PUNTOS PARA GUARDAR") y `POST /api/scores` (400). Todo juego nuevo añade su entrada (`/add-game`).
 - `src/lib/games.ts`, `src/lib/scores.ts`, `src/app/shared/services/{games,scores}.service.ts`: acceso a datos `games`/`scores`.
 - `src/lib/auth-validation.ts`, `src/lib/auth-errors.ts`: reglas de usuario/email/contraseña y mapeo de errores, compartidas por formularios y BFF. `SessionService`/`AuthService`: sesión del jugador. `PendingScoreStore`/`PendingScoreService`: puntuación del invitado pendiente hasta iniciar sesión (SPEC 35).
 - Cada `src/lib/<juego>/utils.ts`/`constants.ts`: helpers y dimensiones propios del juego; no duplicar entre juegos, promover a `src/lib/` si se repite.
