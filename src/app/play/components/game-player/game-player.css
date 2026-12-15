@@ -36,3 +36,20 @@
   color: var(--magenta);
   margin-top: 12px;
 }
+
+/* Menú de pausa táctil: botones en filas que se ajustan al canvas, con scroll si no caben */
+.pause-overlay {
+  overflow: auto;
+  /* `safe`: si el menú no cabe, empieza arriba y se desplaza en vez de recortarse */
+  align-items: safe center;
+  justify-content: safe center;
+}
+
+.pause-menu {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px 12px;
+  margin-top: 20px;
+  padding: 4px;
+}

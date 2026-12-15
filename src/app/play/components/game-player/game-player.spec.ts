@@ -506,4 +506,110 @@ describe('GamePlayerComponent', () => {
       expect(fullscreen.exit).toHaveBeenCalled();
     });
   });
+  describe('HUD táctil y menú en la pausa', () => {
+    // La ayuda se abre sola la primera vez en táctil: aquí ya está vista.
+    beforeEach(() => {
+      for (const id of ['tetris', 'snake']) localStorage.setItem(`av:controls-seen:${id}`, '1');
+    });
+    const hudButtons = (el: HTMLElement) =>
+      [...el.querySelectorAll('.hud-actions button, .hud-actions a')].map((b) =>
+        b.textContent?.trim(),
+      );
+    const menu = (el: HTMLElement) => el.querySelector<HTMLElement>('.pause-menu');
+    const menuLabels = (el: HTMLElement) =>
+      [...menu(el)!.querySelectorAll('button, a, .player-option')].map((b) =>
+        b.classList.contains('player-option') ? 'OPCION' : b.textContent?.trim(),
+      );
+
+    it('escritorio: HUD con FIN, CONTROLES, SALIR y opciones live; sin menú en la pausa', () => {
+      const { el, emit } = setup('tetris');
+      expect(hudButtons(el)).toEqual(['PAUSA', 'FIN', 'CONTROLES', 'SALIR', 'PANTALLA COMPLETA']);
+      expect(el.querySelector('.player-hud .player-option')).toBeTruthy();
+      emit({ status: 'paused' });
+      expect(menu(el)).toBeNull();
+    });
+
+    it('táctil: el HUD solo tiene PAUSA y PANTALLA COMPLETA, sin opciones live', () => {
+      coarse.set(true);
+      const { el } = setup('tetris');
+      expect(hudButtons(el)).toEqual(['PAUSA', 'PANTALLA COMPLETA']);
+      expect(el.querySelector('.player-hud .player-option')).toBeNull();
+    });
+
+    it('táctil: sin soporte de pantalla completa el HUD es solo PAUSA', () => {
+      coarse.set(true);
+      fullscreen.supported.set(false);
+      const { el } = setup('tetris');
+      expect(hudButtons(el)).toEqual(['PAUSA']);
+    });
+
+    it('táctil: el menú de la pausa lleva REANUDAR, opciones, REINICIAR, CONTROLES, FIN y SALIR en ese orden', () => {
+      coarse.set(true);
+      const { el, emit } = setup('tetris');
+      emit({ status: 'paused' });
+      const labels = menuLabels(el);
+      expect(labels[0]).toBe('REANUDAR');
+      expect(labels.indexOf('OPCION')).toBeGreaterThan(0);
+      expect(labels.slice(-4)).toEqual(['REINICIAR', 'CONTROLES', 'FIN', 'SALIR']);
+    });
+
+    it('táctil: sin opciones restart no hay REINICIAR', () => {
+      coarse.set(true);
+      const { el, emit } = setup('snake');
+      emit({ status: 'paused' });
+      expect(menuLabels(el)).not.toContain('REINICIAR');
+      expect(menuLabels(el)[0]).toBe('REANUDAR');
+    });
+
+    it('táctil: el foco va a REANUDAR al abrir la pausa', () => {
+      coarse.set(true);
+      const { fixture, el, emit } = setup('tetris');
+      document.body.appendChild(el);
+      emit({ status: 'paused' });
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(menu(el)!.querySelector('button'));
+      el.remove();
+    });
+
+    it('táctil: REANUDAR del menú reanuda; FIN y la opción skin funcionan', () => {
+      coarse.set(true);
+      const { fixture, el, emit } = setup('tetris');
+      emit({ status: 'paused' });
+      const buttons = menu(el)!.querySelectorAll('button');
+      buttons[0].click();
+      expect(calls).toEqual(['resume']);
+      const select = menu(el)!.querySelector('select')!;
+      const other = [...select.options].find((o) => o.value !== select.value)!;
+      select.value = other.value;
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(calls).toContain(`setOption:skin=${other.value}`);
+      [...menu(el)!.querySelectorAll('button')]
+        .find((b) => b.textContent?.trim() === 'FIN')!
+        .click();
+      expect(calls).toContain('end');
+    });
+
+    it('táctil: CONTROLES desde la pausa no reanuda al cerrar', () => {
+      coarse.set(true);
+      localStorage.setItem('av:controls-seen:tetris', '1');
+      const { el, emit } = setup('tetris');
+      emit({ status: 'paused' });
+      [...menu(el)!.querySelectorAll('button')]
+        .find((b) => b.textContent?.trim() === 'CONTROLES')!
+        .click();
+      el.querySelector('dialog')!.close();
+      expect(calls).toEqual([]);
+    });
+
+    it('táctil: SALIR del menú enlaza al detalle del juego', () => {
+      coarse.set(true);
+      const { el, emit } = setup('snake');
+      emit({ status: 'paused' });
+      const exit = [...menu(el)!.querySelectorAll('a')].find(
+        (a) => a.textContent?.trim() === 'SALIR',
+      )!;
+      expect(exit.getAttribute('href')).toBe('/juegos/snake');
+    });
+  });
 });

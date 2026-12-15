@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  afterRenderEffect,
   computed,
   DestroyRef,
   ElementRef,
@@ -77,6 +78,7 @@ export class GamePlayerComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly canvas = viewChild.required<GameControl>('canvas');
   private readonly controlsHelp = viewChild<ControlsHelpComponent>('help');
+  private readonly resumeButton = viewChild<ElementRef<HTMLElement>>('resume');
   private readonly playerEl = viewChild.required<ElementRef<HTMLElement>>('player');
   /** La pausa la puso la ayuda (y solo entonces la reanuda al cerrarse). */
   private pausedByHelp = false;
@@ -141,6 +143,10 @@ export class GamePlayerComponent {
   constructor() {
     // Al salir de la ruta se sale de pantalla completa y se libera la orientación.
     this.destroyRef.onDestroy(() => void this.fullscreen.exit());
+    // Táctil: al abrir la pausa el foco va a REANUDAR (el menú sustituye a los botones del HUD).
+    afterRenderEffect(() => {
+      if (this.paused()) this.resumeButton()?.nativeElement.focus();
+    });
     // Táctil: la primera visita a cada juego abre la ayuda sola.
     effect(() => {
       const help = this.controlsHelp();
