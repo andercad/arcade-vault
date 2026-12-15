@@ -462,19 +462,19 @@ export function createArkanoidGame(
     keys.right = false;
   }
 
-  // Coordenada del ratón escalada a lógica (el canvas se escala por CSS).
-  function mouseLogicalX(e: MouseEvent): number {
+  // Coordenada del puntero (ratón o dedo) escalada a lógica (el canvas se escala por CSS).
+  function pointerLogicalX(e: PointerEvent): number {
     const rect = canvas.getBoundingClientRect();
     if (rect.width === 0) return paddle.x + paddle.w / 2;
     return (e.clientX - rect.left) * (CANVAS_W / rect.width);
   }
 
-  function onMouseMove(e: MouseEvent) {
+  function onPointerMove(e: PointerEvent) {
     if (destroyed || phase === 'paused' || phase === 'gameover') return;
-    paddle.x = clampPaddle(mouseLogicalX(e) - paddle.w / 2);
+    paddle.x = clampPaddle(pointerLogicalX(e) - paddle.w / 2);
   }
 
-  function onMouseDown() {
+  function onPointerDown() {
     if (destroyed || phase === 'paused' || phase === 'gameover') return;
     handleAction();
   }
@@ -532,8 +532,9 @@ export function createArkanoidGame(
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
-    canvas.addEventListener('mousemove', onMouseMove);
-    canvas.addEventListener('mousedown', onMouseDown);
+    canvas.style.touchAction = 'none'; // el arrastre con el dedo no hace scroll ni zoom
+    canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('pointerdown', onPointerDown);
     notify();
     // El bucle no arranca hasta que carga el spritesheet.
     cancelLoad = loadSpritesheet(
@@ -565,8 +566,9 @@ export function createArkanoidGame(
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);
     window.removeEventListener('blur', onBlur);
-    canvas.removeEventListener('mousemove', onMouseMove);
-    canvas.removeEventListener('mousedown', onMouseDown);
+    canvas.removeEventListener('pointermove', onPointerMove);
+    canvas.removeEventListener('pointerdown', onPointerDown);
+    canvas.style.touchAction = '';
     keys.left = false;
     keys.right = false;
   }
