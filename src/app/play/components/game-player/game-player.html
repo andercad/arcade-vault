@@ -96,13 +96,6 @@
                 <button type="button" class="btn magenta" (click)="finish()">FIN</button>
                 <a [routerLink]="['/juegos', game().id]" class="btn ghost">SALIR</a>
               </div>
-            } @else if (restartOptions().length > 0) {
-              <div class="pause-options">
-                @for (opt of restartOptions(); track opt.key) {
-                  <ng-container *ngTemplateOutlet="optionTpl; context: { $implicit: opt }" />
-                }
-                <button type="button" class="btn" (click)="restart()">REINICIAR</button>
-              </div>
             }
           </div>
         </div>

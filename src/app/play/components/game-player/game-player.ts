@@ -41,8 +41,7 @@ const controlsSeenKey = (gameId: string) => `av:controls-seen:${gameId}`;
 const INITIAL_SNAPSHOT: GameSnapshot = { score: 0, status: 'playing', hud: [] };
 
 /**
- * Reproductor de un juego (en táctil, a pantalla completa y sin botón para ello): HUD del adaptador, opciones `live` en la barra y `restart` en el
- * overlay de pausa, pausa (botón; `P`/`Esc` los gestiona el motor), fin, menú de fin y
+ * Reproductor de un juego (en táctil, a pantalla completa y sin botón para ello): HUD del adaptador, opciones `live` en la barra, pausa (botón; `P`/`Esc` los gestiona el motor), fin, menú de fin y
  * mando táctil. Con sesión guarda la puntuación una vez por partida (SPEC 18/26: el servidor pone
  * el nombre); el invitado juega y su puntuación queda pendiente hasta que inicie sesión (SPEC 35).
  * @example
@@ -126,12 +125,9 @@ export class GamePlayerComponent {
   /** Puntuación mínima para guardar en este juego. */
   protected readonly minScore = computed(() => minScoreFor(this.game().id));
   protected readonly options = computed(() => this.definition().options ?? []);
-  /** «live» se ven siempre en la barra; «restart» solo en el overlay de pausa. */
+  /** Opciones `live`: siempre en el HUD (y en el menú de pausa en táctil). */
   protected readonly liveOptions = computed(() =>
     this.options().filter((o) => o.appliesOn === 'live'),
-  );
-  protected readonly restartOptions = computed(() =>
-    this.options().filter((o) => o.appliesOn === 'restart'),
   );
   /** Capa de gestos: solo con puntero táctil y si el motor no lee pointer events por su cuenta. */
   protected readonly showTouchSurface = computed(

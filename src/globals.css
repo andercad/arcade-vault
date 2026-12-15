@@ -1638,7 +1638,7 @@ a {
   align-items: flex-start;
   gap: 4px;
 }
-/* Opciones "al reiniciar": dentro del overlay de pausa */
+/* Menú del overlay de pausa (táctil) */
 .pause-options {
   display: flex;
   flex-direction: column;

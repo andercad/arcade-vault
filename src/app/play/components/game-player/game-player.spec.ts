@@ -175,7 +175,7 @@ describe('GamePlayerComponent', () => {
     expect(calls).toContain(`setOption:skin=${other.value}`);
   });
 
-  it('ningún juego ofrece opciones restart ni REINICIAR en la pausa (Tetris sin nivel inicial)', () => {
+  it('en escritorio la pausa no ofrece REINICIAR ni menú de opciones', () => {
     for (const id of ['asteroids', 'tetris', 'arkanoid', 'snake', 'frogger']) {
       const { el, emit } = setup(id);
       emit({ status: 'paused' });
