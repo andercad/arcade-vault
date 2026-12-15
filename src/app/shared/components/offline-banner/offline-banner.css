@@ -1,0 +1,23 @@
+:host {
+  display: block;
+}
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  padding: 8px 16px;
+  font-size: 9px;
+  color: var(--ink);
+  background: #2a0a1a;
+  border-bottom: 1px solid var(--magenta);
+  text-align: center;
+}
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--magenta);
+  box-shadow: 0 0 8px var(--magenta);
+}

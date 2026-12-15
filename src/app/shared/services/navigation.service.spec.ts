@@ -16,6 +16,17 @@ describe('NavigationService', () => {
     TestBed.configureTestingModule({
       providers: [{ provide: DOCUMENT, useValue: { defaultView: null } }],
     });
-    expect(() => TestBed.inject(NavigationService).assign('/')).not.toThrow();
+    const service = TestBed.inject(NavigationService);
+    expect(() => service.assign('/')).not.toThrow();
+    expect(() => service.reload()).not.toThrow();
+  });
+
+  it('reload recarga la página de la ventana', () => {
+    const reload = vi.fn();
+    TestBed.configureTestingModule({
+      providers: [{ provide: DOCUMENT, useValue: { defaultView: { location: { reload } } } }],
+    });
+    TestBed.inject(NavigationService).reload();
+    expect(reload).toHaveBeenCalledOnce();
   });
 });

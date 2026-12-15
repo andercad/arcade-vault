@@ -23,6 +23,8 @@ Skill propia `/spec-impl-game` (`.claude/skills/spec-impl-game/`): implementa la
 
 App Angular 22 (SSR, standalone, signals, zoneless) en la raíz del repo, con un BFF Express (`src/server/`), Neon (datos) y Neon Auth (identidad). Desde la SPEC 29 es la única app: la migración Next → Angular (SPEC 24-29) terminó y Next solo queda en el historial de git (la URL antigua redirige con 308).
 
+PWA instalable y offline (SPEC 31, `@angular/service-worker`; solo en el build, no en `npm start`): manifest + iconos en `public/`, shell `offline.html` (el `postbuild` renombra `index.csr.html` y regenera `ngsw.json`), navegación `freshness` (SSR con red), caché de datos públicos (`/api/games**`, `/api/scores/recent`, `/api/scores/top-today`), banda "SIN CONEXIÓN" y aviso "NUEVA VERSIÓN DISPONIBLE" con "RECARGAR". Iconos: `node docs/scripts/generate-icons.mjs`.
+
 Juegos jugables: Asteroids, Tetris, Arkanoid, Snake y Frogger, cada uno con motor TS en `src/lib/<juego>/`, registrado en `src/lib/game-registry.ts` y con leaderboard en Neon. Lista detallada: `docs/references/implemented-games.md`.
 
 Rutas: `/` home · `/juegos` biblioteca · `/juegos/:id` detalle · `/juegos/:id/jugar` (reproductor con canvas, HUD, skins, pausa, fin y mando táctil MK-II; el menú de fin enlaza a `/salon-de-la-fama?juego=<id>`; la puntuación del invitado queda pendiente en la pestaña y se guarda al iniciar sesión, SPEC 35) · `/salon-de-la-fama` (pestañas ARIA; `?juego=<id>` elige la inicial) · `/login` (email o usuario + contraseña, registro con confirmación, Google/GitHub, recuperar contraseña, invitado) · `/perfil` (avatar, username, contraseña y eliminar cuenta; sin sesión → `/login`) · `/auth/oauth/:provider`, `/auth/callback` y `/auth/reset-password` · `/about` (contacto con Resend).
@@ -120,6 +122,9 @@ Las specs 01-21 y `game-jam/frogger` son históricas: describen la app Next, ret
 | `27-angular-staging-vercel.md`                 | Angular en Vercel como staging público (`noindex`, Supabase dev): `vercel.json`, runbook, `PERF_BYPASS` y auditorías contra la URL |
 | `28-angular-cambio-produccion.md`              | Angular pasa a producción (Supabase prod, sin `noindex`), la URL de Next redirige (307) en `docs/references/deploy/prod-runbook.md` |
 | `29-angular-retirada-de-next.md`                | Retira Next y React, Angular y `lib/` a la raíz (`src/`), Prettier unificado, tooling y docs sin Next, URL antigua con 308                |
+| `31-pwa-instalable-offline.md`                 | PWA: manifest e iconos, service worker (`ngsw`), shell offline, caché de datos públicos, banda sin conexión y aviso de versión nueva     |
+| `35-guardar-puntuacion-invitado-al-entrar.md`  | La puntuación del invitado queda pendiente en `sessionStorage` y se guarda al iniciar sesión (`PendingScoreStore`/`PendingScoreService`) |
+| `36-cascada-borrado-usuario-neon-auth.md`      | Migración `0004`: FK con `on delete cascade` a `neon_auth."user"`; borrar un usuario en Neon borra su perfil y sus scores              |
 | `game-jam/frogger/01-frogger-core.md`          | Frogger: motor TS en `lib/frogger/` (carretera, río, casas, vidas, tiempo)                                                               |
 | `game-jam/frogger/02-frogger-platform.md`      | Frogger en la plataforma: registro, migración `0008`, portada, pausa (botón + `P`/`Esc`) y guardado                                      |
 | `game-jam/frogger/03-frogger-hazards-audio.md` | Frogger: peligros extra y audio (pendiente de implementar)                                                                               |

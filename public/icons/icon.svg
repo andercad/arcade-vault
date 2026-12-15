@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Arcade Vault</title>
+  <defs>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="16" result="blur" />
+      <feFlood flood-color="#00f5ff" flood-opacity="0.55" />
+      <feComposite in2="blur" operator="in" result="halo" />
+      <feMerge>
+        <feMergeNode in="halo" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="#0f0f18" />
+  <!-- Logo-mark de la web (.av-nav .logo-mark): cuadrado con triángulos magenta (izq.), cian (dcha.) y su mezcla screen (abajo).
+       Cabe en la zona segura de maskable (diagonal ≤ 80 % del lado). -->
+  <g transform="translate(116 116)" filter="url(#glow)">
+    <polygon points="0,0 0,280 140,140" fill="#ff006e" />
+    <polygon points="280,0 280,280 140,140" fill="#00f5ff" />
+    <polygon points="0,280 280,280 140,140" fill="#fff5ff" />
+    <rect x="0.5" y="0.5" width="279" height="279" fill="none" stroke="#ffffff" stroke-opacity="0.18" />
+  </g>
+</svg>

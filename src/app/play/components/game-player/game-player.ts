@@ -14,14 +14,18 @@ import { RouterLink } from '@angular/router';
 import type { GameOption, GameSnapshot } from '@/lib/game-engine';
 import { getGameDefinition } from '@/lib/game-registry';
 import type { Game } from '@/lib/games';
+import { NetworkStatusService } from '@shared/services/network-status.service';
 import { PendingScoreStore } from '@shared/services/pending-score.store';
 import { ScoresService } from '@shared/services/scores.service';
 import { SessionService } from '@shared/services/session.service';
 import { GameCanvasComponent, type GameControl } from '../game-canvas/game-canvas';
 import { TouchControlsComponent } from '../touch-controls/touch-controls';
 
-/** Estado del guardado de la puntuación al terminar la partida. */
-type SaveState = 'idle' | 'saving' | 'saved' | 'error';
+/**
+ * Estado del guardado de la puntuación al terminar la partida. `offline`: falló sin red (sin
+ * reintento; la cola de puntuaciones es de la SPEC 32).
+ */
+type SaveState = 'idle' | 'saving' | 'saved' | 'error' | 'offline';
 
 const INITIAL_SNAPSHOT: GameSnapshot = { score: 0, status: 'playing', hud: [] };
 
@@ -51,6 +55,7 @@ export class GamePlayerComponent {
   private readonly session = inject(SessionService);
   private readonly scores = inject(ScoresService);
   private readonly pendingScore = inject(PendingScoreStore);
+  private readonly network = inject(NetworkStatusService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly canvas = viewChild.required<GameControl>('canvas');
   /**
@@ -136,7 +141,7 @@ export class GamePlayerComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => this.saveState.set('saved'),
-        error: () => this.saveState.set('error'),
+        error: () => this.saveState.set(this.network.online() ? 'error' : 'offline'),
       });
   }
 
