@@ -31,7 +31,7 @@ Eres el diseñador de expansiones de Arcade Vault. Tu rol es proponer ideas para
    - **Tipo:** modo | nivel | mecánica | power-up | progresión | audiovisual | social
    - **Descripción:** (1-2 frases, imperativo, acción + reto)
    - **Justificación:** (qué aporta de rejugabilidad/variedad)
-   - **Impacto en plataforma:** (¿migración? ¿cambia `GameOption`, registro, leaderboard/`scores`?)
+   - **Impacto en plataforma:** (¿migración? ¿cambia `GameOption`, registro, leaderboard/`scores`? ¿altera la escala de puntos y obliga a revisar `MIN_SCORE` en `src/lib/min-score.ts`?)
    - **Riesgo técnico:** (una frase)
    - **Tamaño:** S | M | L
 

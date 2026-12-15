@@ -16,6 +16,7 @@ import { RouterLink } from '@angular/router';
 import type { GameOption, GameSnapshot } from '@/lib/game-engine';
 import { getGameDefinition } from '@/lib/game-registry';
 import type { Game } from '@/lib/games';
+import { minScoreFor } from '@/lib/min-score';
 import { NetworkStatusService } from '@shared/services/network-status.service';
 import { PendingScoreStore } from '@shared/services/pending-score.store';
 import { ScoresService } from '@shared/services/scores.service';
@@ -88,7 +89,7 @@ export class GamePlayerComponent {
     computation: () => false,
   });
   /** Puntuación con la que terminó la última partida (la que se guarda o reintenta). */
-  private readonly finalScore = linkedSignal<string, number>({
+  protected readonly finalScore = linkedSignal<string, number>({
     source: () => this.game().id,
     computation: () => 0,
   });
@@ -108,6 +109,8 @@ export class GamePlayerComponent {
     this.session.loading() ? '—' : (this.user()?.name ?? 'INVITADO'),
   );
   protected readonly definition = computed(() => getGameDefinition(this.game().id)!);
+  /** Puntuación mínima para guardar en este juego. */
+  protected readonly minScore = computed(() => minScoreFor(this.game().id));
   protected readonly options = computed(() => this.definition().options ?? []);
   /** «live» se ven siempre en la barra; «restart» solo en el overlay de pausa. */
   protected readonly liveOptions = computed(() =>
@@ -164,6 +167,7 @@ export class GamePlayerComponent {
     this.over.set(true);
     this.finalScore.set(score);
     this.saveState.set('idle');
+    if (score < this.minScore()) return; // por debajo del mínimo del juego no se guarda
     if (this.user()) this.save();
     else this.pendingScore.save({ gameId: this.game().id, gameTitle: this.game().title, score });
   }

@@ -108,35 +108,37 @@ describe('createScoresRouter', () => {
 
   it('sin sesión → 401 y no inserta', async () => {
     f.userId = null;
-    const res = await post({ gameId: 'snake', score: 10 });
+    const res = await post({ gameId: 'snake', score: 50 });
     expect(res.status).toBe(401);
     expect(f.inserted).toEqual([]);
   });
 
   it('guarda con 201 y el nombre del perfil del servidor', async () => {
-    const res = await post({ gameId: 'snake', score: 10 });
+    const res = await post({ gameId: 'snake', score: 50 });
     expect(res.status).toBe(201);
-    expect(f.inserted).toEqual([['snake', 'u1', 'ANDER', 10]]);
+    expect(f.inserted).toEqual([['snake', 'u1', 'ANDER', 50]]);
   });
 
   it('ignora un player_name enviado por el cliente', async () => {
-    await post({ gameId: 'snake', score: 10, player_name: 'HACKER', name: 'HACKER' });
-    expect(f.inserted).toEqual([['snake', 'u1', 'ANDER', 10]]);
+    await post({ gameId: 'snake', score: 50, player_name: 'HACKER', name: 'HACKER' });
+    expect(f.inserted).toEqual([['snake', 'u1', 'ANDER', 50]]);
   });
 
-  it('recorta score a 1.000.000 y admite 0', async () => {
+  it('recorta score a 1.000.000', async () => {
     await post({ gameId: 'snake', score: 5_000_000 });
-    await post({ gameId: 'snake', score: 0 });
-    expect(f.inserted).toEqual([
-      ['snake', 'u1', 'ANDER', 1_000_000],
-      ['snake', 'u1', 'ANDER', 0],
-    ]);
+    expect(f.inserted).toEqual([['snake', 'u1', 'ANDER', 1_000_000]]);
+  });
+
+  it('score bajo el mínimo del juego → 400 y no inserta', async () => {
+    const res = await post({ gameId: 'snake', score: 29 });
+    expect(res.status).toBe(400);
+    expect(f.inserted).toEqual([]);
   });
 
   it.each([['Snake'], ['a b'], [''], ['x'.repeat(41)], [7], [null]])(
     'gameId inválido %j → 400',
     async (gameId) => {
-      const res = await post({ gameId, score: 10 });
+      const res = await post({ gameId, score: 50 });
       expect(res.status).toBe(400);
       expect(f.inserted).toEqual([]);
     },
@@ -158,51 +160,51 @@ describe('createScoresRouter', () => {
 
   it('juego inexistente → 404', async () => {
     f.games = [];
-    const res = await post({ gameId: 'nope', score: 10 });
+    const res = await post({ gameId: 'nope', score: 50 });
     expect(res.status).toBe(404);
     expect(f.inserted).toEqual([]);
   });
 
   it('crea el perfil perezoso con el nombre del usuario de Neon Auth si no existe', async () => {
     f.profiles = [];
-    const res = await post({ gameId: 'snake', score: 10 });
+    const res = await post({ gameId: 'snake', score: 50 });
     expect(res.status).toBe(201);
     expect(f.profilesCreated).toEqual([['u1', 'ANDER']]);
-    expect(f.inserted).toEqual([['snake', 'u1', 'ANDER', 10]]);
+    expect(f.inserted).toEqual([['snake', 'u1', 'ANDER', 50]]);
   });
 
   it('error de lectura del juego → 500 genérico y no inserta', async () => {
     f.games = new Error('db down');
-    expect((await post({ gameId: 'snake', score: 10 })).status).toBe(500);
+    expect((await post({ gameId: 'snake', score: 50 })).status).toBe(500);
     expect(f.inserted).toEqual([]);
     expect(logged).toHaveBeenCalled();
   });
 
   it('fallo al insertar → 500 con { error }', async () => {
     f.insertError = new Error('check');
-    const res = await post({ gameId: 'snake', score: 10 });
+    const res = await post({ gameId: 'snake', score: 50 });
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: expect.any(String) });
   });
 
   it('sin DATABASE_URL → 500', async () => {
     f.dbNull = true;
-    expect((await post({ gameId: 'snake', score: 10 })).status).toBe(500);
+    expect((await post({ gameId: 'snake', score: 50 })).status).toBe(500);
   });
 
   it('sin configuración de Neon Auth → 500', async () => {
     f.sessionNull = true;
-    expect((await post({ gameId: 'snake', score: 10 })).status).toBe(500);
+    expect((await post({ gameId: 'snake', score: 50 })).status).toBe(500);
   });
 
   it('Neon Auth caído al leer la sesión → 500 y no inserta', async () => {
     f.sessionError = true;
-    expect((await post({ gameId: 'snake', score: 10 })).status).toBe(500);
+    expect((await post({ gameId: 'snake', score: 50 })).status).toBe(500);
     expect(f.inserted).toEqual([]);
   });
 
   it('user_id sale de la sesión, nunca del cuerpo', async () => {
-    await post({ gameId: 'snake', score: 10, user_id: 'otro', userId: 'otro' });
-    expect(f.inserted).toEqual([['snake', 'u1', 'ANDER', 10]]);
+    await post({ gameId: 'snake', score: 50, user_id: 'otro', userId: 'otro' });
+    expect(f.inserted).toEqual([['snake', 'u1', 'ANDER', 50]]);
   });
 });

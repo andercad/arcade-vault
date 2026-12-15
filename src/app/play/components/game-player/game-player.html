@@ -93,7 +93,11 @@
         <h2 id="final-title">FIN DEL JUEGO</h2>
         <div class="final-label">PUNTUACIÓN FINAL</div>
         <div class="final">{{ formatScore(snap().score) }}</div>
-        @if (!user()) {
+        @if (finalScore() < minScore()) {
+          <div role="status" class="mono final-pending">
+            MÍNIMO {{ formatScore(minScore()) }} PUNTOS PARA GUARDAR
+          </div>
+        } @else if (!user()) {
           <div>
             <div class="pixel final-notice">INICIA SESIÓN PARA GUARDAR TU PUNTUACIÓN</div>
             <div class="mono final-pending">SE GUARDARÁ AL INICIAR SESIÓN EN ESTA PESTAÑA</div>

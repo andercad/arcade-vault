@@ -39,6 +39,7 @@ Reglas que toda spec generada por `/add-game` debe respetar. Si el código actua
 - Sin cambios de esquema en `games`/`scores`/`game_stats`; si hace falta otro, es otra spec.
 - Guardado con `POST /api/scores` (`ScoresService`) solo con sesión (el `player_name` lo pone el servidor desde `profiles`; el invitado juega pero no guarda); fallo → "NO SE PUDO GUARDAR · REINTENTA".
 - Puntuación entera entre 0 y 1.000.000 (CHECK de BD); si el juego puede superar ese rango, decidirlo en la spec.
+- Puntuación mínima para guardar: entrada del juego en `MIN_SCORE` de `src/lib/min-score.ts` (compartido por `GamePlayer` y `POST /api/scores`, que da 400 por debajo; sin entrada exige ≥1). Fijarla en la spec según la escala del juego (≈ una o dos acciones de puntuar, fácil de alcanzar); por debajo, el modal avisa y no guarda ni deja pendiente.
 - Biblioteca, home, ficha, Salón y actividad leen de BD (`getGames`, `getGame`, `getTopScores`…) y no necesitan código nuevo.
 - Portada `.cover-<slug>` en `src/globals.css`, distinguible de las existentes; aplicar `/frontend-design`.
 - Sin service role key ni secretos en el repo.
