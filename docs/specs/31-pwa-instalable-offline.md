@@ -1,6 +1,6 @@
 # SPEC 31 — PWA: instalable y offline
 
-> **Estado:** 🟢 Aprobado
+> **Estado:** ✅ Implementado
 >
 > **Depende de:** SPEC 24 (SSR), SPEC 28 (producción en Vercel), SPEC 29 (Angular en la raíz)
 >
@@ -111,11 +111,11 @@ Contenido de `ngsw-config.json`:
 
 ## Accesibilidad (WCAG-2.2-AA)
 
-- [ ] `offline-banner`: `role="status"` (anuncio cortés), texto visible, contraste ≥4.5:1, no tapa contenido interactivo (reserva su espacio o va sobre el footer).
-- [ ] `update-notice`: `role="status"`; botón nativo `<button>` con nombre "RECARGAR", alcanzable con Tab, foco visible, objetivo ≥24×24 px; no roba el foco al aparecer.
-- [ ] Mensaje offline del reproductor con `role="alert"` (como el error actual).
-- [ ] `theme-color` y colores del manifest no alteran el contraste de la UI.
-- [ ] axe sin incidencias nuevas respecto a la deuda aceptada de la SPEC 25.
+- [x] `offline-banner`: `role="status"` (anuncio cortés), texto visible, contraste ≥4.5:1, no tapa contenido interactivo (reserva su espacio o va sobre el footer).
+- [x] `update-notice`: `role="status"`; botón nativo `<button>` con nombre "RECARGAR", alcanzable con Tab, foco visible, objetivo ≥24×24 px; no roba el foco al aparecer.
+- [x] Mensaje offline del reproductor con `role="alert"` (como el error actual).
+- [x] `theme-color` y colores del manifest no alteran el contraste de la UI.
+- [x] axe sin incidencias nuevas respecto a la deuda aceptada de la SPEC 25.
 
 ## Plan de tests
 
@@ -209,21 +209,21 @@ Un commit por paso (`31-pwa-instalable-offline: Paso N`).
 
 ## Criterios de aceptación
 
-- [ ] `GET /manifest.webmanifest` 200 y Chrome lo reconoce instalable (icono de instalar en la barra) en el build servido.
-- [ ] Existen los iconos 192, 512, maskable 512 y apple-touch 180 con sus tamaños exactos.
-- [ ] En `npm start` (dev) no se registra ningún service worker.
-- [ ] En el build, el SW se registra y controla la página tras la primera carga.
-- [ ] Con red, `/`, `/juegos`, `/juegos/:id` y `/salon-de-la-fama` siguen sirviéndose por SSR (HTML con contenido).
-- [ ] Sin red, tras una visita previa: la app carga, los 5 juegos se juegan y las pantallas con datos muestran los últimos cacheados.
-- [ ] Sin red y sin caché, las pantallas con datos muestran `data-error` (no una página del navegador).
-- [ ] Banda "SIN CONEXIÓN" con `role="status"` visible solo offline.
-- [ ] Guardado fallido offline → "SIN CONEXIÓN · NO SE GUARDÓ" sin botón de reintento.
-- [ ] Versión nueva → aviso con "RECARGAR"; nunca recarga sola ni aparece en el reproductor.
-- [ ] `/api/auth/**`, `/api/profile/**` y las mutaciones nunca se guardan en Cache Storage.
-- [ ] `/auth/oauth/:provider` y `/auth/callback` llegan siempre a Express (login con Google/GitHub funciona con el SW activo).
-- [ ] `npm run check:secret-client` OK y `npm run perf` sin regresión (≥58 FPS con CPU ×6).
-- [ ] Criterios de accesibilidad de la sección anterior cumplidos.
-- [ ] `ng build && ng test --watch=false && ng lint` OK (`verify`).
+- [x] `GET /manifest.webmanifest` 200 y Chrome lo reconoce instalable (icono de instalar en la barra) en el build servido.
+- [x] Existen los iconos 192, 512, maskable 512 y apple-touch 180 con sus tamaños exactos.
+- [x] En `npm start` (dev) no se registra ningún service worker.
+- [x] En el build, el SW se registra y controla la página tras la primera carga.
+- [x] Con red, `/`, `/juegos`, `/juegos/:id` y `/salon-de-la-fama` siguen sirviéndose por SSR (HTML con contenido).
+- [x] Sin red, tras una visita previa: la app carga, los 5 juegos se juegan y las pantallas con datos muestran los últimos cacheados.
+- [x] Sin red y sin caché, las pantallas con datos muestran `data-error` (no una página del navegador).
+- [x] Banda "SIN CONEXIÓN" con `role="status"` visible solo offline.
+- [x] Guardado fallido offline → "SIN CONEXIÓN · NO SE GUARDÓ" sin botón de reintento.
+- [x] Versión nueva → aviso con "RECARGAR"; nunca recarga sola ni aparece en el reproductor.
+- [x] `/api/auth/**`, `/api/profile/**` y las mutaciones nunca se guardan en Cache Storage.
+- [x] `/auth/oauth/:provider` y `/auth/callback` llegan siempre a Express (login con Google/GitHub funciona con el SW activo).
+- [x] `npm run check:secret-client` OK y `npm run perf` sin regresión (≥58 FPS con CPU ×6).
+- [x] Criterios de accesibilidad de la sección anterior cumplidos.
+- [x] `ng build && ng test --watch=false && ng lint` OK (`verify`).
 
 ## Decisiones
 
