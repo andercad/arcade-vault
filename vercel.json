@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "npm ci",
-  "ignoreCommand": "[ \"$VERCEL_GIT_COMMIT_REF\" = \"master\" ] && exit 1 || exit 0",
+  "ignoreCommand": "[ \"$VERCEL_GIT_COMMIT_REF\" = \"master\" ] || [ \"$VERCEL_GIT_COMMIT_REF\" = \"develop\" ] && exit 1 || exit 0",
   "buildCommand": "npm run build",
   "outputDirectory": "dist/arcade-vault/browser",
   "rewrites": [{ "source": "/(.*)", "destination": "/api" }],
@@ -16,6 +16,11 @@
         { "key": "X-Frame-Options", "value": "DENY" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
       ]
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "arkade-vault-dev.vercel.app" }],
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     }
   ]
 }
