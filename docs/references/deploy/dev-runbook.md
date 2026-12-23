@@ -1,10 +1,10 @@
 # Runbook: entorno dev (Vercel + Neon `develop`) y prueba en el móvil
 
-SPEC 37. Dev es la rama `develop` publicada en `https://arkade-vault-dev.vercel.app` (Preview del mismo proyecto de Vercel que producción), contra Neon `develop` (datos y Neon Auth). Acceso solo para el dueño del proyecto (Vercel Authentication).
+SPEC 37. Dev es la rama `develop` publicada en `https://arcade-vault-dev.vercel.app` (Preview del mismo proyecto de Vercel que producción), contra Neon `develop` (datos y Neon Auth). Acceso solo para el dueño del proyecto (Vercel Authentication).
 
 Producción sigue en `prod-runbook.md`: manual y de solo lectura para Claude.
 
-Placeholders: `<DEV_URL>` = `https://arkade-vault-dev.vercel.app` (sin `/` final), `<DEV_HOST>` = `arkade-vault-dev.vercel.app`.
+Placeholders: `<DEV_URL>` = `https://arcade-vault-dev.vercel.app` (sin `/` final), `<DEV_HOST>` = `arcade-vault-dev.vercel.app`.
 
 > Nunca pegues claves ni tokens en el repo, en este archivo ni en el chat con Claude. Los valores reales viven solo en los paneles de Vercel y Neon. Si alguno se expone, rótalo.
 
@@ -56,13 +56,13 @@ Placeholders: `<DEV_URL>` = `https://arkade-vault-dev.vercel.app` (sin `/` final
 
 ```sh
 # Sin sesión de Vercel: 401
-curl -s -o /dev/null -w "%{http_code}\n" https://arkade-vault-dev.vercel.app/
+curl -s -o /dev/null -w "%{http_code}\n" https://arcade-vault-dev.vercel.app/
 
 # noindex en dev
-curl -sI https://arkade-vault-dev.vercel.app/ | grep -i x-robots-tag
+curl -sI https://arcade-vault-dev.vercel.app/ | grep -i x-robots-tag
 
 # Producción: 200 y sin x-robots-tag
-curl -sI https://arkade-vault-eight.vercel.app/ | grep -iE "^HTTP|x-robots-tag"
+curl -sI https://arcade-vault-prod.vercel.app/ | grep -iE "^HTTP|x-robots-tag"
 ```
 
 - Push a una rama `feature/*`: el despliegue debe aparecer como _Ignored_ en Vercel.

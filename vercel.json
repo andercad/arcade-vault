@@ -19,7 +19,7 @@
     },
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "arkade-vault-dev.vercel.app" }],
+      "has": [{ "type": "host", "value": "arcade-vault-dev.vercel.app" }],
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     }
   ]

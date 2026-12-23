@@ -6,7 +6,7 @@
 >
 > **Fecha:** 2026-12-23
 >
-> **Objetivo:** Publicar la rama `develop` en `https://arkade-vault-dev.vercel.app` contra Neon `develop`, accesible solo para el dueño del proyecto, y trabajar con `feature/*` → `develop` → `master`.
+> **Objetivo:** Publicar la rama `develop` en `https://arcade-vault-dev.vercel.app` contra Neon `develop`, accesible solo para el dueño del proyecto, y trabajar con `feature/*` → `develop` → `master`.
 
 ## Por qué
 
@@ -21,23 +21,25 @@
 
 - **Dentro:**
   - Rama `develop` creada desde `master`, publicada como Preview del proyecto de Vercel actual.
-  - Dominio fijo `arkade-vault-dev.vercel.app` asignado a la rama `develop`.
+  - Dominio fijo `arcade-vault-dev.vercel.app` asignado a la rama `develop`.
   - `vercel.json`:
     - `ignoreCommand` construye `master` y `develop`; el resto de ramas no se construye.
     - `X-Robots-Tag: noindex, nofollow` solo en el host dev.
   - Variables de entorno Preview acotadas a la rama `develop`, contra Neon `develop` (datos y Neon Auth).
   - Vercel Authentication (Standard Protection) en el dominio dev: solo entra quien inicie sesión con la cuenta de Vercel del proyecto.
-  - Neon Auth `develop`: `https://arkade-vault-dev.vercel.app` en `trusted_origins`.
+  - Neon Auth `develop`: `https://arcade-vault-dev.vercel.app` en `trusted_origins`.
   - Runbook `docs/references/deploy/dev-runbook.md`, que incluye la prueba local en el móvil:
     - Android por USB con `adb reverse tcp:4200 tcp:4200`.
     - iOS o sin cable con túnel `cloudflared`.
   - Flujo de ramas "gitflow ligero" documentado en `CLAUDE.md`, `README.md` y `.claude/rules/spec-plan-format.md`.
   - Rama por defecto de GitHub = `develop`.
+  - Etiquetas `og:url`, `og:image` y `twitter:image` según el entorno: se derivan de `SITE_URL` en el servidor (`SiteMetaService`), con el host de producción como valor por defecto de `src/index.html`.
 - **Fuera:**
   - Ramas `release/*`.
   - Proyecto de Vercel nuevo.
   - Previews por cada rama `feature/*` o PR.
-  - Cambios de código en `src/` (`SITE_URL` ya es configurable).
+  - Cambios de código en `src/` salvo `SiteMetaService` y su cableado (paso 5).
+  - Lighthouse contra dev: el agente `lighthouse-auditor` no cambia.
   - Automatizar `perf`, Lighthouse o `security-auditor` contra dev (necesita _Protection Bypass_, que el plan gratuito no tiene).
   - Dominio propio.
 
@@ -51,7 +53,7 @@
 | Rama                | Sale de   | PR a      | Despliega                                          |
 | ------------------- | --------- | --------- | -------------------------------------------------- |
 | `feature/<NN-slug>` | `develop` | `develop` | no                                                 |
-| `develop`           | `master`  | `master`  | `https://arkade-vault-dev.vercel.app` (Preview)    |
+| `develop`           | `master`  | `master`  | `https://arcade-vault-dev.vercel.app` (Preview)    |
 | `hotfix/<slug>`     | `master`  | `master`  | no; tras el merge, `master` se mergea en `develop` |
 | `master`            | –         | –         | producción                                         |
 
@@ -66,8 +68,8 @@
 | `NEON_API_KEY`       | key de plataforma de ámbito mínimo; **Sensitive**                |
 | `NEON_PROJECT_ID`    | id del proyecto                                                  |
 | `NEON_BRANCH_ID`     | `br-shy-butterfly-bh290qvr`                                      |
-| `SITE_URL`           | `https://arkade-vault-dev.vercel.app`                            |
-| `NG_ALLOWED_HOSTS`   | `arkade-vault-dev.vercel.app`                                    |
+| `SITE_URL`           | `https://arcade-vault-dev.vercel.app`                            |
+| `NG_ALLOWED_HOSTS`   | `arcade-vault-dev.vercel.app`                                    |
 | `RESEND_API_KEY`     | la de local; **Sensitive**                                       |
 | `CONTACT_TO_EMAIL`   | la de local                                                      |
 | `CONTACT_FROM_EMAIL` | la de local                                                      |
@@ -80,26 +82,26 @@
 
 1. **Configurar Vercel y Neon Auth para `develop` (manual del usuario).**
    - **Acciones:**
-     - Vercel → Settings → Domains: añadir `arkade-vault-dev.vercel.app` asignado a la rama `develop`.
+     - Vercel → Settings → Domains: añadir `arcade-vault-dev.vercel.app` asignado a la rama `develop`.
      - Vercel → Environment Variables: crear las variables Preview de la tabla, acotadas a la rama `develop`.
      - Vercel → Deployment Protection: Vercel Authentication activa en _Standard Protection_.
-     - Neon (rama `develop`) → Auth: añadir `https://arkade-vault-dev.vercel.app` a `trusted_origins`.
+     - Neon (rama `develop`) → Auth: añadir `https://arcade-vault-dev.vercel.app` a `trusted_origins`.
    - **Verificaciones:**
-     - Neon MCP (`develop`, solo lectura): `list_auth_trusted_domains` incluye `https://arkade-vault-dev.vercel.app`.
+     - Neon MCP (`develop`, solo lectura): `list_auth_trusted_domains` incluye `https://arcade-vault-dev.vercel.app`.
      - En el panel de Vercel, las variables Preview muestran el scope `develop` y ninguna variable de Production cambió.
 
 2. **Rama `develop` y `vercel.json`.**
    - **Acciones:**
      - Crear `develop` desde `master` y publicarla.
      - En `vercel.json`, `ignoreCommand` construye si `VERCEL_GIT_COMMIT_REF` es `master` o `develop`.
-     - En `vercel.json`, añadir `X-Robots-Tag: noindex, nofollow` con `has: [{ "type": "host", "value": "arkade-vault-dev.vercel.app" }]`.
+     - En `vercel.json`, añadir `X-Robots-Tag: noindex, nofollow` con `has: [{ "type": "host", "value": "arcade-vault-dev.vercel.app" }]`.
    - **Verificaciones:**
      - `npm run build` sin errores.
-     - Push a `develop`: Vercel construye y asigna `arkade-vault-dev.vercel.app`.
+     - Push a `develop`: Vercel construye y asigna `arcade-vault-dev.vercel.app`.
      - Push a una rama `feature/*`: Vercel marca el despliegue como _Ignored_.
-     - `curl -s -o /dev/null -w "%{http_code}" https://arkade-vault-dev.vercel.app/` sin sesión de Vercel devuelve 401.
-     - `curl -sI https://arkade-vault-dev.vercel.app/` incluye `x-robots-tag: noindex, nofollow`.
-     - `curl -sI https://arkade-vault-eight.vercel.app/` devuelve 200 **sin** `x-robots-tag`.
+     - `curl -s -o /dev/null -w "%{http_code}" https://arcade-vault-dev.vercel.app/` sin sesión de Vercel devuelve 401.
+     - `curl -sI https://arcade-vault-dev.vercel.app/` incluye `x-robots-tag: noindex, nofollow`.
+     - `curl -sI https://arcade-vault-prod.vercel.app/` devuelve 200 **sin** `x-robots-tag`.
 
 3. **Runbook de dev.**
    - **Acciones:**
@@ -115,7 +117,7 @@
      - Recordar en el runbook que OAuth no cambia: el callback de Google y GitHub es el de Neon Auth.
    - **Verificaciones:**
      - Móvil Android con `adb reverse`: `http://localhost:4200` carga, inicia sesión y guarda una puntuación.
-     - Móvil con sesión de Vercel en `https://arkade-vault-dev.vercel.app`:
+     - Móvil con sesión de Vercel en `https://arcade-vault-dev.vercel.app`:
        - login por email y por Google
        - guardar puntuación, que aparece en Neon `develop`
        - instalar la PWA
@@ -129,11 +131,22 @@
      - GitHub → Settings → Default branch = `develop` (manual del usuario).
    - **Verificaciones:**
      - `gh repo view --json defaultBranchRef` devuelve `develop`.
-     - `CLAUDE.md` y `README.md` mencionan `arkade-vault-dev.vercel.app` y `dev-runbook.md`.
+     - `CLAUDE.md` y `README.md` mencionan `arcade-vault-dev.vercel.app` y `dev-runbook.md`.
+
+5. **Etiquetas `og:` por entorno.**
+   - **Acciones:**
+     - Crear `SiteMetaService` en `src/app/shared/services/` con su `.spec.ts`: lee el token opcional `SITE_URL` y fija con `Meta` `og:url` (`<SITE_URL>/`), `og:image` y `twitter:image` (`<SITE_URL>/og-image.png`). Sin token (navegador) no hace nada.
+     - Crear el token `SITE_URL` y proveerlo solo en `src/app/app.config.server.ts` desde `process.env['SITE_URL']`, sin `/` final y sin valor si falta.
+     - Llamarlo desde un `provideAppInitializer` en `src/app/app.config.ts` y exportarlo en el barril de `@shared/services`.
+     - Dejar `src/index.html` con el host de producción como valor por defecto.
+   - **Verificaciones:**
+     - `ng test --watch=false` y `ng lint` sin errores.
+     - Build servido con `SITE_URL=http://localhost:4300`: `curl -s http://localhost:4300/ | grep -E "og:(url|image)"` muestra ese origen; `/about` (prerenderizada) también.
+     - Push a `develop`: el HTML de `/` en dev lleva `arcade-vault-dev.vercel.app` y el de producción, `arcade-vault-prod.vercel.app`.
 
 ## Criterios de aceptación
 
-- [ ] Un push a `develop` publica en `https://arkade-vault-dev.vercel.app` con datos de Neon `develop`.
+- [ ] Un push a `develop` publica en `https://arcade-vault-dev.vercel.app` con datos de Neon `develop`.
 - [ ] Un push a `feature/*` no construye en Vercel.
 - [ ] Sin sesión de Vercel, el dominio dev responde 401; con la cuenta del dueño (PC y móvil) carga la app.
 - [ ] El host dev envía `x-robots-tag: noindex, nofollow`; producción no.
@@ -141,6 +154,7 @@
 - [ ] Producción sigue desplegando desde `master` sin cambios en sus variables.
 - [ ] `dev-runbook.md` documenta la prueba local con `adb reverse` y con túnel.
 - [ ] La rama por defecto de GitHub es `develop`.
+- [ ] `og:url`, `og:image` y `twitter:image` usan el host del entorno (dev y producción).
 - [ ] `ng build && ng test --watch=false && ng lint` pasa.
 
 ## Decisiones
@@ -175,4 +189,5 @@
 - Ramas `release/*`.
 - Dominio propio.
 - Automatizar `perf`, Lighthouse o auditorías contra dev.
-- Cambios de código en `src/`.
+- Cambios de código en `src/` salvo el paso 5.
+- Cambiar el agente `lighthouse-auditor` (decisión pendiente sobre cómo auditar dev protegido).

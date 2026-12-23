@@ -14,7 +14,7 @@ Límite del MCP: `lighthouse_audit` cubre accesibilidad, SEO y buenas prácticas
 ## Parámetros
 
 - **URL base** (opcional): sustituye a `http://localhost:4200` (p. ej. un preview de Vercel). Si está protegida con Vercel Authentication, el token de bypass se lee de la variable de entorno `PERF_BYPASS` (nunca se pide ni se escribe en el informe) y se envía en la primera navegación como `?x-vercel-protection-bypass=$PERF_BYPASS&x-vercel-set-bypass-cookie=true` y en `curl -I` como cabecera `x-vercel-protection-bypass`. Sin `PERF_BYPASS`, márcala como "no verificado".
-- **URL de producción** (opcional, SPEC 28): `https://arkade-vault-eight.vercel.app` (Angular en prod, indexable, sin `noindex`). Solo lectura y como invitado: navegar, Lighthouse y trazas; nunca registrarse, iniciar sesión, enviar el contacto ni guardar puntuaciones. Debe pasarla el usuario; no la elijas por iniciativa propia. Comprueba que SEO no tenga `noindex`. Registra la medición en la memoria como "prod".
+- **URL de producción** (opcional, SPEC 28): `https://arcade-vault-prod.vercel.app` (Angular en prod, indexable, sin `noindex`). Solo lectura y como invitado: navegar, Lighthouse y trazas; nunca registrarse, iniciar sesión, enviar el contacto ni guardar puntuaciones. Debe pasarla el usuario; no la elijas por iniciativa propia. Comprueba que SEO no tenga `noindex`. Registra la medición en la memoria como "prod".
 - **Rutas** (opcional). Por defecto: `/`, `/juegos`, `/juegos/asteroids`, `/salon-de-la-fama`, `/about`, `/login`. `/juegos/<id>/jugar` solo si se pide: es canvas y su FPS lo cubre `game-performance-booster`.
 - **Devices:** mobile y desktop, siempre los dos.
 
