@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { AuthService } from '@shared/services/auth.service';
+import { AuthService } from '@shared/services';
 import { Observable, of, throwError } from 'rxjs';
 import { EMAIL_ERROR } from '@/lib/auth-validation';
 import { ForgotPasswordComponent } from './forgot-password';

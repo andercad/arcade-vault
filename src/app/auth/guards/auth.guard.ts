@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import { CanMatchFn, Router } from '@angular/router';
-import { SessionService } from '@shared/services/session.service';
+import { SessionService } from '@shared/services';
 
 /** Solo con sesión; si no, redirige a `/login` (complementa el 302 de Express en `/perfil`). */
 export const authGuard: CanMatchFn = async () => {

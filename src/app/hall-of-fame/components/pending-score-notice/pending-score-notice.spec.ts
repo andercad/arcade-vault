@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { PendingScoreResult } from '@shared/models/pending-score';
-import { PendingScoreService } from '@shared/services/pending-score.service';
+import type { PendingScoreResult } from '@shared/models';
+import { PendingScoreService } from '@shared/services';
 import { PendingScoreNoticeComponent } from './pending-score-notice';
 
 describe('PendingScoreNoticeComponent', () => {

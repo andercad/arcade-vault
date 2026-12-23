@@ -3,12 +3,10 @@ import { RESPONSE_INIT } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { formatPlays } from '@/lib/games';
-import { DataErrorComponent } from '@shared/components/data-error/data-error';
-import { LeaderboardComponent } from '@library/components/leaderboard/leaderboard';
-import { LoadingComponent } from '@shared/components/loading/loading';
-import { NotFoundComponent } from '@shared/components/not-found/not-found';
-import { GamesService } from '@shared/services/games.service';
-import { formatScore } from '@shared/utils/format';
+import { DataErrorComponent, LoadingComponent, NotFoundComponent } from '@shared/components';
+import { LeaderboardComponent } from '@library/components';
+import { GamesService } from '@shared/services';
+import { formatScore } from '@shared/utils';
 
 /** Filas del ranking que muestra la ficha. */
 const TOP_LIMIT = 10;

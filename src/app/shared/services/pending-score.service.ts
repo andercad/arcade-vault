@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, effect, inject, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
-import type { PendingScore, PendingScoreResult } from '@shared/models/pending-score';
+import type { PendingScore, PendingScoreResult } from '@shared/models';
 import { PendingScoreStore } from './pending-score.store';
 import { ScoresService } from './scores.service';
 import { SessionService } from './session.service';

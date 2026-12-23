@@ -2,13 +2,13 @@ import { DOCUMENT, Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { AvatarComponent } from '@shared/components/avatar/avatar';
-import { AuthService } from '@shared/services/auth.service';
-import { NavigationService } from '@shared/services/navigation.service';
-import { SessionService } from '@shared/services/session.service';
-import { DangerZoneComponent } from '../../components/danger-zone/danger-zone';
-import { PasswordSectionComponent } from '../../components/password-section/password-section';
-import { ProfileFormComponent } from '../../components/profile-form/profile-form';
+import { AvatarComponent } from '@shared/components';
+import { AuthService, NavigationService, SessionService } from '@shared/services';
+import {
+  DangerZoneComponent,
+  PasswordSectionComponent,
+  ProfileFormComponent,
+} from '@profile/components';
 
 /**
  * Ruta `/perfil` (cliente, protegida por `authGuard` y por el 302 de Express): avatar y usuario,

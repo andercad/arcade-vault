@@ -7,8 +7,8 @@ import {
   signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { AuthService } from '@shared/services/auth.service';
-import { apiErrorMessage } from '@shared/utils/api-error';
+import { AuthService } from '@shared/services';
+import { apiErrorMessage } from '@shared/utils';
 import { firstValueFrom } from 'rxjs';
 import {
   EMAIL_ERROR,

@@ -8,11 +8,8 @@ import {
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { AuthService } from '@shared/services/auth.service';
-import { NavigationService } from '@shared/services/navigation.service';
-import { PendingScoreStore } from '@shared/services/pending-score.store';
-import { apiErrorMessage } from '@shared/utils/api-error';
-import { formatScore } from '@shared/utils/format';
+import { AuthService, NavigationService, PendingScoreStore } from '@shared/services';
+import { apiErrorMessage, formatScore } from '@shared/utils';
 import { firstValueFrom } from 'rxjs';
 import { validatePassword, validateSignIn, validateSignUp } from '@/lib/auth-validation';
 import { ForgotPasswordComponent } from '../forgot-password/forgot-password';

@@ -7,9 +7,8 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { AuthService } from '@shared/services/auth.service';
-import { NavigationService } from '@shared/services/navigation.service';
-import { apiErrorMessage } from '@shared/utils/api-error';
+import { AuthService, NavigationService } from '@shared/services';
+import { apiErrorMessage } from '@shared/utils';
 import { firstValueFrom } from 'rxjs';
 import { OTP_ERROR, isValidOtp } from '@/lib/auth-validation';
 import { AuthCodeFieldComponent } from '../auth-code-field/auth-code-field';

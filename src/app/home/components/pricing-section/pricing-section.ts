@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FAQ, PRICING_FEATURES } from '@/lib/home';
-import { RevealDirective } from '@shared/directives/reveal/reveal';
+import { RevealDirective } from '@shared/directives';
 
 /** Sección de precios (plan único gratuito) y preguntas frecuentes; datos de `lib/home`. */
 @Component({

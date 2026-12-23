@@ -1,11 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { DataErrorComponent } from '@shared/components/data-error/data-error';
-import { ScoreEmptyComponent } from '@shared/components/score-empty/score-empty';
-import { RevealDirective } from '@shared/directives/reveal/reveal';
-import { ScoresService } from '@shared/services/scores.service';
-import { formatScore } from '@shared/utils/format';
+import { DataErrorComponent, ScoreEmptyComponent } from '@shared/components';
+import { RevealDirective } from '@shared/directives';
+import { ScoresService } from '@shared/services';
+import { formatScore } from '@shared/utils';
 
 /** Escalón de la barra de «top de hoy»: 100 % la primera fila, 16 puntos menos por fila. */
 const BAR_STEP = 16;

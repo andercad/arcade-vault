@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { map, type Observable } from 'rxjs';
-import type { RecentScoreView, TopTodayRow } from '@shared/models/scores';
+import type { RecentScoreView, TopTodayRow } from '@shared/models';
 
 /** Actividad de puntuaciones a través del BFF (`/api/scores/*`); el navegador no habla con Neon. */
 @Injectable({ providedIn: 'root' })

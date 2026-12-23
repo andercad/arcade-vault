@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import type { Game } from '@/lib/games';
 import type { ScoreRow } from '@/lib/scores';
-import { GamesService } from '@shared/services/games.service';
+import { GamesService } from '@shared/services';
 import GameDetailPageComponent from './game-detail-page';
 
 const GAME: Game = {

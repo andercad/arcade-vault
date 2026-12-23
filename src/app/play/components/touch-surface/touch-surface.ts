@@ -8,8 +8,15 @@ import {
   input,
 } from '@angular/core';
 import type { TouchGestures } from '@/lib/game-engine';
-import { classifySwipe, dragSteps, isFlick, isTap, joystickAim } from '../../utils/gestures';
-import { HeldKeys, emitAim } from '../../utils/virtual-keys';
+import {
+  classifySwipe,
+  dragSteps,
+  isFlick,
+  isTap,
+  joystickAim,
+  HeldKeys,
+  emitAim,
+} from '@play/utils';
 
 /** Gesto en curso de un puntero (dedo). */
 interface Track {

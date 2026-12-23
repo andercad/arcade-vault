@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import type { RecentScoreView, TopTodayRow } from '@shared/models/scores';
+import type { RecentScoreView, TopTodayRow } from '@shared/models';
 import { ScoresService } from './scores.service';
 
 describe('ScoresService', () => {

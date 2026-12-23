@@ -9,8 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { IsActiveMatchOptions, RouterLink, RouterLinkActive } from '@angular/router';
-import { AuthService } from '@shared/services/auth.service';
-import { SessionService } from '@shared/services/session.service';
+import { AuthService, SessionService } from '@shared/services';
 import { AccountMenuComponent } from '../account-menu/account-menu';
 import { AvatarComponent } from '../avatar/avatar';
 

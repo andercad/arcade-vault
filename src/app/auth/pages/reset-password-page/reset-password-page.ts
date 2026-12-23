@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { ResetPasswordFormComponent } from '../../components/reset-password-form/reset-password-form';
+import { ResetPasswordFormComponent } from '@auth/components';
 
 /**
  * Ruta `/auth/reset-password` (renderizada en cliente). Lee el `?email` opcional (lo añade

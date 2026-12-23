@@ -11,9 +11,9 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { USERNAME_ERROR, USERNAME_RE } from '@/lib/auth-validation';
-import type { SessionUser } from '@shared/models/session';
-import { ProfileService } from '@profile/services/profile.service';
-import { apiErrorMessage } from '@shared/utils/api-error';
+import type { SessionUser } from '@shared/models';
+import { ProfileService } from '@profile/services';
+import { apiErrorMessage } from '@shared/utils';
 
 /**
  * Formulario de cambio de usuario de `/perfil`. Valida (`A-Z0-9_`, 3-10) y envía a

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { AuthService } from '@shared/services/auth.service';
+import { AuthService } from '@shared/services';
 import ResetPasswordPageComponent from './reset-password-page';
 
 describe('ResetPasswordPageComponent', () => {

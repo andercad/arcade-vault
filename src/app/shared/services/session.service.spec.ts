@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { PLATFORM_ID, REQUEST_CONTEXT, TransferState, makeStateKey } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { SessionUser } from '@shared/models/session';
+import type { SessionUser } from '@shared/models';
 import { SessionService } from './session.service';
 
 const KEY = makeStateKey<SessionUser | null>('session-user');

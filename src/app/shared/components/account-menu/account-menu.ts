@@ -11,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { SessionUser } from '@shared/models/session';
+import type { SessionUser } from '@shared/models';
 import { AvatarComponent } from '../avatar/avatar';
 
 /**

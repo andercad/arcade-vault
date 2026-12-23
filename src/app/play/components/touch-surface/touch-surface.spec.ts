@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { AIM_EVENT, type TouchGestures } from '@/lib/game-engine';
-import { DRAG_STEP_PX, JOY_DEADZONE_PX, SWIPE_MIN_PX } from '../../utils/gestures';
+import { DRAG_STEP_PX, JOY_DEADZONE_PX, SWIPE_MIN_PX } from '@play/utils';
 import { TouchSurfaceComponent } from './touch-surface';
 
 const SWIPE: TouchGestures = {

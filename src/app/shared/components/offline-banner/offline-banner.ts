@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { NetworkStatusService } from '@shared/services/network-status.service';
+import { NetworkStatusService } from '@shared/services';
 
 /**
  * Banda «SIN CONEXIÓN» mientras el navegador esté offline. El host es una región `role="status"`

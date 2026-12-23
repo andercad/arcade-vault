@@ -9,8 +9,7 @@ import {
 import { provideClientHydration } from '@angular/platform-browser';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
-import { DataPrefetchService } from '@shared/services/data-prefetch.service';
-import { PendingScoreService } from '@shared/services/pending-score.service';
+import { DataPrefetchService, PendingScoreService } from '@shared/services';
 import { routes } from './app.routes';
 
 export const appConfig: ApplicationConfig = {

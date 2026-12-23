@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { RevealDirective } from '@shared/directives/reveal/reveal';
+import { RevealDirective } from '@shared/directives';
 
 /** Llamada a la acción final de la home. */
 @Component({

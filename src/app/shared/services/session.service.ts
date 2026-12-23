@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { isPlatformServer } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
-import type { SessionUser } from '@shared/models/session';
+import type { SessionUser } from '@shared/models';
 
 const SESSION_KEY = makeStateKey<SessionUser | null>('session-user');
 

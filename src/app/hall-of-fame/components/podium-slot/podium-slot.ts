@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import type { ScoreRow } from '@/lib/scores';
-import { formatScore } from '@shared/utils/format';
+import { formatScore } from '@shared/utils';
 
 /**
  * Peana de una posición del podio. Sin fila muestra marcadores (`---`, `------`); el primer

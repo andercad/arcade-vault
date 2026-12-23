@@ -1,9 +1,8 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import type { SessionUser } from '@shared/models/session';
-import { AuthService } from '@shared/services/auth.service';
-import { SessionService } from '@shared/services/session.service';
+import type { SessionUser } from '@shared/models';
+import { AuthService, SessionService } from '@shared/services';
 import { of } from 'rxjs';
 import { NavComponent } from './nav';
 

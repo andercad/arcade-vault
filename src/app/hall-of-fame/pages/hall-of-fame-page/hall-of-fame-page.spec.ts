@@ -4,10 +4,8 @@ import { provideRouter } from '@angular/router';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import type { Game } from '@/lib/games';
 import type { ScoreRow } from '@/lib/scores';
-import type { PendingScoreResult } from '@shared/models/pending-score';
-import { PendingScoreService } from '@shared/services/pending-score.service';
-import { SessionService } from '@shared/services/session.service';
-import { GamesService } from '@shared/services/games.service';
+import type { PendingScoreResult } from '@shared/models';
+import { PendingScoreService, SessionService, GamesService } from '@shared/services';
 import HallOfFamePageComponent from './hall-of-fame-page';
 
 const game = (id: string, title: string): Game => ({

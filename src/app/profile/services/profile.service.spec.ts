@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ProfileService } from './profile.service';
-import { SessionService } from '@shared/services/session.service';
+import { SessionService } from '@shared/services';
 
 describe('ProfileService', () => {
   let service: ProfileService;

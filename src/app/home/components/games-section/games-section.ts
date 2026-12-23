@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { DataErrorComponent } from '@shared/components/data-error/data-error';
-import { RevealDirective } from '@shared/directives/reveal/reveal';
-import { GamesService } from '@shared/services/games.service';
+import { DataErrorComponent } from '@shared/components';
+import { RevealDirective } from '@shared/directives';
+import { GamesService } from '@shared/services';
 import { MiniCardComponent } from '../mini-card/mini-card';
 
 /** Juegos que muestra la home. */

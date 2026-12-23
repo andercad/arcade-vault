@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { PendingScoreService } from '@shared/services/pending-score.service';
-import { formatScore } from '@shared/utils/format';
+import { PendingScoreService } from '@shared/services';
+import { formatScore } from '@shared/utils';
 
 /**
  * Aviso del canje de la puntuación del invitado (SPEC 35): «guardada» (`role="status"`) o error

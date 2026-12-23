@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { guestGuard } from '@auth/guards/guest.guard';
+import { guestGuard } from '@auth/guards';
 
 /**
  * Rutas de acceso. Se montan con prefijo vacío en `app.routes.ts` porque sus URL no comparten

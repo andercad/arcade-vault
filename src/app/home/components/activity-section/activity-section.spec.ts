@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
-import type { RecentScoreView, TopTodayRow } from '@shared/models/scores';
-import { ScoresService } from '@shared/services/scores.service';
+import type { RecentScoreView, TopTodayRow } from '@shared/models';
+import { ScoresService } from '@shared/services';
 import { ActivitySectionComponent } from './activity-section';
 
 const RECENT: RecentScoreView[] = [
