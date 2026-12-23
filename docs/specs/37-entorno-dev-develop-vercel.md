@@ -1,6 +1,6 @@
 # SPEC-037 — Entorno dev en Vercel y flujo de ramas con `develop`
 
-> **Estado:** 🟢 Aprobado
+> **Estado:** ✅ Implementado
 >
 > **Depende de:** 22, 23, 28, 29
 >
@@ -146,16 +146,16 @@
 
 ## Criterios de aceptación
 
-- [ ] Un push a `develop` publica en `https://arcade-vault-dev.vercel.app` con datos de Neon `develop`.
-- [ ] Un push a `feature/*` no construye en Vercel.
-- [ ] Sin sesión de Vercel, el dominio dev responde 401; con la cuenta del dueño (PC y móvil) carga la app.
-- [ ] El host dev envía `x-robots-tag: noindex, nofollow`; producción no.
-- [ ] En dev funcionan desde el móvil: login por email y OAuth, guardar puntuación, PWA y pantalla completa.
-- [ ] Producción sigue desplegando desde `master` sin cambios en sus variables.
-- [ ] `dev-runbook.md` documenta la prueba local con `adb reverse` y con túnel.
-- [ ] La rama por defecto de GitHub es `develop`.
-- [ ] `og:url`, `og:image` y `twitter:image` usan el host del entorno (dev y producción).
-- [ ] `ng build && ng test --watch=false && ng lint` pasa.
+- [x] Un push a `develop` publica en `https://arcade-vault-dev.vercel.app` con datos de Neon `develop`.
+- [x] Un push a `feature/*` no construye en Vercel.
+- [x] Sin sesión de Vercel, el dominio dev responde 401; con la cuenta del dueño (PC y móvil) carga la app.
+- [x] El host dev envía `x-robots-tag: noindex, nofollow`; producción no.
+- [x] En dev funcionan desde el móvil: login por email y OAuth, guardar puntuación, PWA y pantalla completa.
+- [x] Producción sigue desplegando desde `master` sin cambios en sus variables.
+- [x] `dev-runbook.md` documenta la prueba local con `adb reverse` y con túnel.
+- [x] La rama por defecto de GitHub es `develop`.
+- [x] `og:url`, `og:image` y `twitter:image` usan el host del entorno (dev y producción).
+- [x] `ng build && ng test --watch=false && ng lint` pasa.
 
 ## Decisiones
 
