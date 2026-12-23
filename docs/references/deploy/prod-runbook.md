@@ -6,7 +6,7 @@ Producción es **un único proyecto de Vercel** (Angular, SPEC 24-29). Raíz del
 
 Desde la **SPEC 23** la identidad es Neon Auth (Better Auth gestionado, esquema `neon_auth` en la misma BD) y Supabase ya no se usa. Los usuarios de Supabase **no se portan**: se vuelven a registrar.
 
-Placeholders: `<PROD_URL>` (`https://arkade-vault-eight.vercel.app`, sin `/` final), `<PROD_HOST>` (la misma URL sin `https://`), `<NEON_AUTH_URL>` (Base URL de Neon Auth de la rama `production`, panel de Neon → Auth).
+Placeholders: `<PROD_URL>` (`https://arcade-vault-prod.vercel.app`, sin `/` final), `<PROD_HOST>` (la misma URL sin `https://`), `<NEON_AUTH_URL>` (Base URL de Neon Auth de la rama `production`, panel de Neon → Auth).
 
 > Nunca pegues claves ni tokens en el repo, en este archivo ni en el chat con Claude. Los valores reales viven solo en los paneles de Vercel y Neon. Si alguno se expone, rótalo.
 
