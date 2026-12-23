@@ -14,15 +14,10 @@ import { RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, of } from 'rxjs';
 import type { Game } from '@/lib/games';
 import type { ScoreRow } from '@/lib/scores';
-import { DataErrorComponent } from '@shared/components/data-error/data-error';
-import { LoadingComponent } from '@shared/components/loading/loading';
-import { ScoreEmptyComponent } from '@shared/components/score-empty/score-empty';
-import { GamesService } from '@shared/services/games.service';
-import { PendingScoreService } from '@shared/services/pending-score.service';
-import { SessionService } from '@shared/services/session.service';
-import { formatScore } from '@shared/utils/format';
-import { PendingScoreNoticeComponent } from '../../components/pending-score-notice/pending-score-notice';
-import { PodiumSlotComponent } from '../../components/podium-slot/podium-slot';
+import { DataErrorComponent, LoadingComponent, ScoreEmptyComponent } from '@shared/components';
+import { GamesService, PendingScoreService, SessionService } from '@shared/services';
+import { formatScore } from '@shared/utils';
+import { PendingScoreNoticeComponent, PodiumSlotComponent } from '@hall-of-fame/components';
 
 /** Filas del ranking de cada pestaña. */
 const TOP_LIMIT = 12;

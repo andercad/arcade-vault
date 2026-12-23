@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { ProfileService } from '@profile/services/profile.service';
-import { apiErrorMessage } from '@shared/utils/api-error';
+import { ProfileService } from '@profile/services';
+import { apiErrorMessage } from '@shared/utils';
 
 type Field = 'current' | 'password' | 'repeat';
 

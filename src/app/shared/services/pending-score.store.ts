@@ -1,7 +1,7 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, inject } from '@angular/core';
 import { getGameDefinition } from '@/lib/game-registry';
-import type { PendingScore } from '@shared/models/pending-score';
+import type { PendingScore } from '@shared/models';
 
 const KEY = 'av_pending_score';
 

@@ -1,10 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { getGameDefinition } from '@/lib/game-registry';
-import { DataErrorComponent } from '@shared/components/data-error/data-error';
-import { GamePlayerComponent } from '@play/components/game-player/game-player';
-import { NotFoundComponent } from '@shared/components/not-found/not-found';
-import { GamesService } from '@shared/services/games.service';
+import { DataErrorComponent, NotFoundComponent } from '@shared/components';
+import { GamePlayerComponent } from '@play/components';
+import { GamesService } from '@shared/services';
 
 /**
  * Ruta `/juegos/:id/jugar`. Comprueba el registro de forma síncrona y carga el juego con

@@ -3,11 +3,9 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
-import type { SessionUser } from '@shared/models/session';
-import { AuthService } from '@shared/services/auth.service';
-import { NavigationService } from '@shared/services/navigation.service';
-import { ProfileService } from '@profile/services/profile.service';
-import { SessionService } from '@shared/services/session.service';
+import type { SessionUser } from '@shared/models';
+import { AuthService, NavigationService, SessionService } from '@shared/services';
+import { ProfileService } from '@profile/services';
 import ProfilePageComponent from './profile-page';
 
 const USER: SessionUser = { id: 'u1', name: 'ANDER', avatarUrl: null, hasPassword: true };

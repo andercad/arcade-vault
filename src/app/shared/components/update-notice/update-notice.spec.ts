@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { AppUpdateService } from '@shared/services/app-update.service';
+import { AppUpdateService } from '@shared/services';
 import { UpdateNotice } from './update-notice';
 
 @Component({ template: '' })

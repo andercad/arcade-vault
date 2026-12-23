@@ -5,13 +5,14 @@ import { Observable, of, Subject, throwError } from 'rxjs';
 import type { GameSnapshot } from '@/lib/game-engine';
 import type { GameDefinition } from '@/lib/game-registry';
 import type { Game } from '@/lib/games';
-import type { SessionUser } from '@shared/models/session';
-import { NetworkStatusService } from '@shared/services/network-status.service';
-import { PendingScoreStore } from '@shared/services/pending-score.store';
-import { ScoresService } from '@shared/services/scores.service';
-import { SessionService } from '@shared/services/session.service';
-import { CoarsePointerService } from '../../services/coarse-pointer';
-import { FullscreenService } from '../../services/fullscreen';
+import type { SessionUser } from '@shared/models';
+import {
+  NetworkStatusService,
+  PendingScoreStore,
+  ScoresService,
+  SessionService,
+} from '@shared/services';
+import { CoarsePointerService, FullscreenService } from '@play/services';
 import { GameCanvasComponent } from '../game-canvas/game-canvas';
 import { GamePlayerComponent } from './game-player';
 

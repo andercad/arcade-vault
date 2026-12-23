@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RevealDirective } from '@shared/directives/reveal/reveal';
-import { AboutHeroComponent } from '../../components/about-hero/about-hero';
-import { ContactFormComponent } from '../../components/contact-form/contact-form';
+import { RevealDirective } from '@shared/directives';
+import { AboutHeroComponent, ContactFormComponent } from '@about/components';
 
 /** Ruta `/about` (prerenderizada): hero y bloque de contacto. No lee datos. */
 @Component({

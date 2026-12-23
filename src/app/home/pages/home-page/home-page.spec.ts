@@ -1,8 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import { GamesService } from '@shared/services/games.service';
-import { ScoresService } from '@shared/services/scores.service';
+import { GamesService, ScoresService } from '@shared/services';
 import HomePageComponent from './home-page';
 
 describe('HomePageComponent', () => {

@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import type { Game } from '@/lib/games';
-import { GamesService } from '@shared/services/games.service';
+import { GamesService } from '@shared/services';
 import LibraryPageComponent from './library-page';
 
 const GAME = { id: 'snake', title: 'SNAKE', cat: 'ARCADE', color: 'green', best: 0 } as Game;

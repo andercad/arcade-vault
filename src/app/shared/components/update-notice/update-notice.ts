@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
-import { AppUpdateService } from '@shared/services/app-update.service';
+import { AppUpdateService } from '@shared/services';
 import { filter, map, startWith } from 'rxjs';
 
 /** `/juegos/:id/jugar`: allí un aviso interrumpiría la partida. */

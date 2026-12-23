@@ -5,11 +5,11 @@
     "playwright@claude-plugins-official": true,
     "typescript-lsp@claude-plugins-official": true,
     "angular-skills@ai-tools": true,
-    "angular@ai-tools": true,
     "auditors@ai-tools": true,
     "spec-skills@ai-tools": true,
     "spec-impl-skills@ai-tools": true,
-    "spec-tools@ai-tools": true
+    "spec-tools@ai-tools": true,
+    "angular@ai-tools": true
   },
   "extraKnownMarketplaces": {
     "ai-tools": {

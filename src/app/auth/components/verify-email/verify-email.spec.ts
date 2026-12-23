@@ -1,7 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { AuthService } from '@shared/services/auth.service';
-import { NavigationService } from '@shared/services/navigation.service';
+import { AuthService, NavigationService } from '@shared/services';
 import { Observable, of, throwError } from 'rxjs';
 import { OTP_ERROR } from '@/lib/auth-validation';
 import { VerifyEmailComponent } from './verify-email';

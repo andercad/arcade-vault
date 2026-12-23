@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { map, switchMap, from, type Observable } from 'rxjs';
-import { SessionService } from '@shared/services/session.service';
+import { SessionService } from '@shared/services';
 
 /** Datos del cambio de contraseña. */
 export interface ChangePasswordInput {

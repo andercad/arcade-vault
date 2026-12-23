@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import type { ScoreRow } from '@/lib/scores';
-import { formatScore } from '@shared/utils/format';
-import { DataErrorComponent } from '@shared/components/data-error/data-error';
-import { ScoreEmptyComponent } from '@shared/components/score-empty/score-empty';
+import { formatScore } from '@shared/utils';
+import { DataErrorComponent, ScoreEmptyComponent } from '@shared/components';
 
 /**
  * Ranking de un juego. `rows === null` → error de lectura; `rows` vacío → aún sin puntuaciones.

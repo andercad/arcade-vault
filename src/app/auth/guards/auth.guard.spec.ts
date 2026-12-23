@@ -1,8 +1,8 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, UrlTree, type Route, type UrlSegment } from '@angular/router';
-import type { SessionUser } from '@shared/models/session';
-import { SessionService } from '@shared/services/session.service';
+import type { SessionUser } from '@shared/models';
+import { SessionService } from '@shared/services';
 import { authGuard } from './auth.guard';
 
 const USER: SessionUser = { id: 'u1', name: 'ANDER', avatarUrl: null, hasPassword: true };

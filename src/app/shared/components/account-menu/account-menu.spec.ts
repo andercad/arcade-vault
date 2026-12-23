@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { SessionUser } from '@shared/models/session';
+import type { SessionUser } from '@shared/models';
 import { AccountMenuComponent } from './account-menu';
 
 const USER: SessionUser = { id: 'u1', name: 'ANDER', avatarUrl: null, hasPassword: true };

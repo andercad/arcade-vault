@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { HOME_STATS } from '@/lib/home';
-import { RevealDirective } from '@shared/directives/reveal/reveal';
+import { RevealDirective } from '@shared/directives';
 
 /** Banda de estadísticas de la home (datos de `lib/home`). */
 @Component({

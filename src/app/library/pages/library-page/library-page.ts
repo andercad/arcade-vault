@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { DataErrorComponent } from '@shared/components/data-error/data-error';
-import { LoadingComponent } from '@shared/components/loading/loading';
-import { GamesService } from '@shared/services/games.service';
-import { GameLibraryComponent } from '../../components/game-library/game-library';
+import { DataErrorComponent, LoadingComponent } from '@shared/components';
+import { GamesService } from '@shared/services';
+import { GameLibraryComponent } from '@library/components';
 
 /** Ruta `/juegos`: carga el catálogo a través del BFF y pinta la biblioteca. */
 @Component({

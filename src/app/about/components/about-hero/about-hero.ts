@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import type { AccentColor } from '@/lib/games';
-import { RevealDirective } from '@shared/directives/reveal/reveal';
+import { RevealDirective } from '@shared/directives';
 import { HighlightIconComponent, type HighlightIconKind } from '../highlight-icon/highlight-icon';
 
 interface Highlight {

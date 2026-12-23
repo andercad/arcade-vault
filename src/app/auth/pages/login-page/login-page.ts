@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { AuthFormComponent } from '../../components/auth-form/auth-form';
+import { AuthFormComponent } from '@auth/components';
 
 const OAUTH_ERROR =
   'No se pudo completar el acceso. Inténtalo de nuevo o entra con tu usuario y contraseña.';

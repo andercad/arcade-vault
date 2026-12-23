@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import type { Game } from '@/lib/games';
-import { GamesService } from '@shared/services/games.service';
+import { GamesService } from '@shared/services';
 import { GamesSectionComponent } from './games-section';
 
 const game = (n: number): Game => ({

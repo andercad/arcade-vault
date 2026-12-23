@@ -3,8 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import type { Game } from '@/lib/games';
-import { GamesService } from '@shared/services/games.service';
-import { GamePlayerComponent } from '@play/components/game-player/game-player';
+import { GamesService } from '@shared/services';
+import { GamePlayerComponent } from '@play/components';
 import PlayPageComponent from './play-page';
 
 @Component({ selector: 'app-game-player', template: '' })

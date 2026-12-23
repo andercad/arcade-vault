@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { FEATURES } from '@/lib/home';
-import { RevealDirective } from '@shared/directives/reveal/reveal';
+import { RevealDirective } from '@shared/directives';
 import { FeatureIconComponent } from '../feature-icon/feature-icon';
 
 /** Sección «¿Por qué Arcade Vault?»: tarjetas de características (datos de `lib/home`). */

@@ -11,8 +11,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { ProfileService } from '@profile/services/profile.service';
-import { apiErrorMessage } from '@shared/utils/api-error';
+import { ProfileService } from '@profile/services';
+import { apiErrorMessage } from '@shared/utils';
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), a[href]';
 

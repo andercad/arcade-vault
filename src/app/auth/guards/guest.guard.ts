@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import { CanMatchFn, Router } from '@angular/router';
-import { SessionService } from '@shared/services/session.service';
+import { SessionService } from '@shared/services';
 
 /** Solo invitados; con sesión redirige a `/`. */
 export const guestGuard: CanMatchFn = async () => {

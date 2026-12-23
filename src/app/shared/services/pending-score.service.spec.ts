@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { PLATFORM_ID, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import type { SessionUser } from '@shared/models/session';
+import type { SessionUser } from '@shared/models';
 import { PendingScoreService } from './pending-score.service';
 import { PendingScoreStore } from './pending-score.store';
 import { SessionService } from './session.service';

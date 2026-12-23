@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import type { Game } from '@/lib/games';
-import { formatScore } from '@shared/utils/format';
+import { formatScore } from '@shared/utils';
 
 /**
  * Tarjeta de un juego de la biblioteca: portada con etiqueta de categoría, descripción,

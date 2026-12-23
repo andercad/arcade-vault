@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { NetworkStatusService } from '@shared/services/network-status.service';
+import { NetworkStatusService } from '@shared/services';
 import { OfflineBanner } from './offline-banner';
 
 function setup(initial: boolean) {

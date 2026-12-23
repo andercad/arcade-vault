@@ -19,13 +19,14 @@ import type { GameOption, GameSnapshot } from '@/lib/game-engine';
 import { getGameDefinition } from '@/lib/game-registry';
 import type { Game } from '@/lib/games';
 import { minScoreFor } from '@/lib/min-score';
-import { NetworkStatusService } from '@shared/services/network-status.service';
-import { PendingScoreStore } from '@shared/services/pending-score.store';
-import { ScoresService } from '@shared/services/scores.service';
-import { SessionService } from '@shared/services/session.service';
+import {
+  NetworkStatusService,
+  PendingScoreStore,
+  ScoresService,
+  SessionService,
+} from '@shared/services';
 import { GameCanvasComponent, type GameControl } from '../game-canvas/game-canvas';
-import { CoarsePointerService } from '../../services/coarse-pointer';
-import { FullscreenService, type LockOrientation } from '../../services/fullscreen';
+import { CoarsePointerService, FullscreenService, type LockOrientation } from '@play/services';
 import { ControlsHelpComponent } from '../controls-help/controls-help';
 import { TouchSurfaceComponent } from '../touch-surface/touch-surface';
 
