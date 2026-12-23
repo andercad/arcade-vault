@@ -33,7 +33,7 @@
     - iOS o sin cable con túnel `cloudflared`.
   - Flujo de ramas "gitflow ligero" documentado en `CLAUDE.md`, `README.md` y `.claude/rules/spec-plan-format.md`.
   - Rama por defecto de GitHub = `develop`.
-  - Etiquetas `og:url`, `og:image` y `twitter:image` según el entorno: se derivan de `SITE_URL` en el servidor (`SiteMetaService`), con el host de producción como valor por defecto de `src/index.html`.
+  - Etiquetas `og:url`, `og:image` y `twitter:image` según el entorno: se derivan de `SITE_URL` en el servidor (`SiteMetaService`). `src/index.html` no lleva esas tres etiquetas: sin `SITE_URL` (rutas `Client`, `ng serve`) no se emiten.
 - **Fuera:**
   - Ramas `release/*`.
   - Proyecto de Vercel nuevo.
@@ -138,7 +138,7 @@
      - Crear `SiteMetaService` en `src/app/shared/services/` con su `.spec.ts`: lee el token opcional `SITE_URL` y fija con `Meta` `og:url` (`<SITE_URL>/`), `og:image` y `twitter:image` (`<SITE_URL>/og-image.png`). Sin token (navegador) no hace nada.
      - Crear el token `SITE_URL` y proveerlo solo en `src/app/app.config.server.ts` desde `process.env['SITE_URL']`, sin `/` final y sin valor si falta.
      - Llamarlo desde un `provideAppInitializer` en `src/app/app.config.ts` y exportarlo en el barril de `@shared/services`.
-     - Dejar `src/index.html` con el host de producción como valor por defecto.
+     - Quitar de `src/index.html` `og:url`, `og:image` y `twitter:image`.
    - **Verificaciones:**
      - `ng test --watch=false` y `ng lint` sin errores.
      - Build servido con `SITE_URL=http://localhost:4300`: `curl -s http://localhost:4300/ | grep -E "og:(url|image)"` muestra ese origen; `/about` (prerenderizada) también.

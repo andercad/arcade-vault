@@ -10,3 +10,4 @@ export { PendingScoreService } from './pending-score.service';
 export { PendingScoreStore } from './pending-score.store';
 export { ScoresService } from './scores.service';
 export { SessionService } from './session.service';
+export { SITE_URL, SiteMetaService } from './site-meta.service';
