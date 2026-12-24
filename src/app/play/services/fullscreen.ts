@@ -45,39 +45,23 @@ export class FullscreenService {
    * @param orientation Orientación a bloquear; si el navegador no puede, se ignora.
    */
   async enter(el: HTMLElement, orientation: LockOrientation): Promise<void> {
-    // PWA instalada: sin barra del navegador basta con bloquear la orientación (y no sale el aviso
-    // de pantalla completa). Si el navegador no lo permite sin pantalla completa, se pide.
-    if (this.standalone()) {
-      try {
-        await this.orientation()?.lock?.(orientation);
-        return;
-      } catch {
-        // Cae a pantalla completa.
-      }
-    }
-    try {
-      await el.requestFullscreen();
-    } catch {
-      return;
-    }
-    try {
-      await this.orientation()?.lock?.(orientation);
-    } catch {
-      // Sin soporte o rechazado (iPad, escritorio): el juego sigue sin bloqueo.
-    }
+    await this.enterLocked(el, orientation);
   }
 
   /**
    * Mantiene `el` a pantalla completa mientras dure el reproductor: lo intenta ya y, como el
    * navegador exige un gesto, de nuevo en cada toque (`pointerup`) mientras no esté activa
-   * (p. ej. tras salir con el gesto del sistema).
+   * (p. ej. tras salir con el gesto del sistema). En una PWA instalada, una vez concedido el
+   * bloqueo de orientación no lo repite en cada toque (así SALIR no relanza el bloqueo del juego).
    * @param el Elemento que pasa a pantalla completa.
    * @param orientation Orientación a bloquear.
    * @returns Función que deja de escuchar (no sale de pantalla completa).
    */
   keepOn(el: HTMLElement, orientation: LockOrientation): () => void {
+    let locked = false;
     const tryEnter = () => {
-      if (!this.document.fullscreenElement) void this.enter(el, orientation);
+      if (locked || this.document.fullscreenElement) return;
+      void this.enterLocked(el, orientation).then((granted) => (locked = granted));
     };
     tryEnter();
     this.document.addEventListener('pointerup', tryEnter, true);
@@ -85,17 +69,19 @@ export class FullscreenService {
   }
 
   /**
-   * Sale de pantalla completa y devuelve el móvil a vertical (bloqueo `portrait`, que solo se
-   * admite en pantalla completa o PWA) antes de liberar la orientación, que vuelve a seguir el
-   * acelerómetro. Sin pantalla completa ni bloqueo previo solo libera.
+   * Devuelve el móvil a vertical al salir del juego. Con pantalla completa o PWA instalada pide el
+   * bloqueo `portrait` (solo se admite en esos modos). En la PWA lo deja puesto (sin `unlock`, que
+   * devolvería el sensor y la app se quedaría en horizontal) hasta que otro juego bloquee el suyo.
+   * En pestaña sale de pantalla completa y libera la orientación. Sin ninguno de los dos solo libera.
    */
   async exit(): Promise<void> {
     const fullscreen = !!this.document.fullscreenElement;
-    if (fullscreen || this.standalone()) {
+    const standalone = this.standalone();
+    if (fullscreen || standalone) {
       try {
         await this.orientation()?.lock?.('portrait');
       } catch {
-        // Sin soporte o rechazado: se libera igualmente.
+        // Sin soporte o rechazado: se sigue con la salida.
       }
     }
     if (fullscreen) {
@@ -105,6 +91,7 @@ export class FullscreenService {
         // Ya había salido.
       }
     }
+    if (standalone) return;
     try {
       this.orientation()?.unlock?.();
     } catch {
@@ -113,6 +100,34 @@ export class FullscreenService {
   }
 
   // ========== Private methods ==========
+  /**
+   * Entra según el modo (PWA: solo bloqueo; si falla o no hay PWA, pantalla completa + bloqueo).
+   * @returns `true` si en la PWA el bloqueo se concedió sin pantalla completa.
+   */
+  private async enterLocked(el: HTMLElement, orientation: LockOrientation): Promise<boolean> {
+    // PWA instalada: sin barra del navegador basta con bloquear la orientación (y no sale el aviso
+    // de pantalla completa). Si el navegador no lo permite sin pantalla completa, se pide.
+    if (this.standalone()) {
+      try {
+        await this.orientation()?.lock?.(orientation);
+        return true;
+      } catch {
+        // Cae a pantalla completa.
+      }
+    }
+    try {
+      await el.requestFullscreen();
+    } catch {
+      return false;
+    }
+    try {
+      await this.orientation()?.lock?.(orientation);
+    } catch {
+      // Sin soporte o rechazado (iPad, escritorio): el juego sigue sin bloqueo.
+    }
+    return false;
+  }
+
   private watch(): void {
     this.supportedState.set(!!this.document.fullscreenEnabled);
     const update = () => this.activeState.set(!!this.document.fullscreenElement);
