@@ -1,8 +1,29 @@
 import { clientIp } from './client-ip';
 
-const req = (headers: Record<string, string | string[]>) => ({ headers });
+const req = (headers: Record<string, string | string[]>, remoteAddress?: string) => ({
+  headers,
+  socket: { remoteAddress },
+});
+
+describe('clientIp fuera de Vercel', () => {
+  beforeEach(() => vi.stubEnv('VERCEL', ''));
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('ignora cabeceras falsificables y usa la IP del socket', () => {
+    expect(
+      clientIp(req({ 'x-vercel-forwarded-for': '1.1.1.1', 'x-forwarded-for': '3.3.3.3' }, '::1')),
+    ).toBe('::1');
+  });
+
+  it('devuelve null sin socket', () => {
+    expect(clientIp({ headers: { 'x-real-ip': '2.2.2.2' } })).toBeNull();
+  });
+});
 
 describe('clientIp', () => {
+  beforeEach(() => vi.stubEnv('VERCEL', '1'));
+  afterEach(() => vi.unstubAllEnvs());
+
   it('prefiere x-vercel-forwarded-for', () => {
     expect(
       clientIp(
