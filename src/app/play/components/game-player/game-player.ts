@@ -14,7 +14,8 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { NavigationStart, Router, RouterLink } from '@angular/router';
+import { filter } from 'rxjs';
 import type { GameOption, GameSnapshot } from '@/lib/game-engine';
 import { getGameDefinition } from '@/lib/game-registry';
 import type { Game } from '@/lib/games';
@@ -76,6 +77,7 @@ export class GamePlayerComponent {
   protected readonly coarsePointer = inject(CoarsePointerService);
   protected readonly fullscreen = inject(FullscreenService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
   private readonly canvas = viewChild.required<GameControl>('canvas');
   private readonly controlsHelp = viewChild<ControlsHelpComponent>('help');
   private readonly resumeButton = viewChild<ElementRef<HTMLElement>>('resume');
@@ -144,7 +146,15 @@ export class GamePlayerComponent {
 
   // ========== Lifecycle ==========
   constructor() {
-    // Al salir de la ruta se sale de pantalla completa y se libera la orientación.
+    // Al salir se vuelve a vertical antes de quitar el DOM (cuando ya se ha soltado el bloqueo de
+    // orientación): `NavigationStart` cubre SALIR, los enlaces y el atrás del sistema; `onDestroy`
+    // queda como respaldo (`exit` es idempotente).
+    this.router.events
+      .pipe(
+        filter((e) => e instanceof NavigationStart),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => void this.fullscreen.exit());
     this.destroyRef.onDestroy(() => void this.fullscreen.exit());
     // Táctil: siempre a pantalla completa (se reintenta en cada toque si se sale de ella).
     effect((onCleanup) => {

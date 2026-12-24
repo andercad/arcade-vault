@@ -1,6 +1,6 @@
 import { Component, input, output, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { NavigationEnd, NavigationStart, provideRouter, Router } from '@angular/router';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import type { GameSnapshot } from '@/lib/game-engine';
 import type { GameDefinition } from '@/lib/game-registry';
@@ -549,6 +549,33 @@ describe('GamePlayerComponent', () => {
       const { fixture } = setup();
       fixture.destroy();
       expect(fullscreen.exit).toHaveBeenCalled();
+    });
+
+    it('NavigationStart sale antes de quitar el DOM; otros eventos no', () => {
+      const { fixture } = setup();
+      const events = TestBed.inject(Router).events as unknown as Subject<unknown>;
+      events.next(new NavigationEnd(1, '/', '/'));
+      expect(fullscreen.exit).not.toHaveBeenCalled();
+      events.next(new NavigationStart(2, '/juegos'));
+      expect(fullscreen.exit).toHaveBeenCalledTimes(1);
+      expect(fixture.nativeElement.querySelector('.av-player')).not.toBeNull();
+    });
+
+    it('exit es idempotente: NavigationStart y destruir lo llaman sin error', () => {
+      const { fixture } = setup();
+      const events = TestBed.inject(Router).events as unknown as Subject<unknown>;
+      events.next(new NavigationStart(1, '/juegos'));
+      fixture.destroy();
+      expect(fullscreen.exit).toHaveBeenCalledTimes(2);
+    });
+
+    it('tras destruir deja de escuchar la navegación', () => {
+      const { fixture } = setup();
+      const events = TestBed.inject(Router).events as unknown as Subject<unknown>;
+      fixture.destroy();
+      fullscreen.exit.mockClear();
+      events.next(new NavigationStart(3, '/juegos'));
+      expect(fullscreen.exit).not.toHaveBeenCalled();
     });
   });
   describe('HUD táctil y menú en la pausa', () => {

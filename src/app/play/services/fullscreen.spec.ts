@@ -164,6 +164,53 @@ describe('FullscreenService', () => {
       expect(el.requestFullscreen).toHaveBeenCalled();
       expect(lock).toHaveBeenCalledTimes(2);
     });
+
+    it('exit bloquea vertical y no libera la orientación', async () => {
+      const unlock = vi.fn();
+      const lock = vi.fn(async () => undefined);
+      const s = setup({ lock, unlock });
+      (s.doc.defaultView as unknown as { matchMedia: unknown }).matchMedia = () => ({
+        matches: true,
+      });
+      await s.service.exit();
+      expect(lock).toHaveBeenCalledWith('portrait');
+      expect(unlock).not.toHaveBeenCalled();
+      expect(s.doc.exitFullscreen).not.toHaveBeenCalled();
+    });
+
+    it('exit con lock que rechaza no lanza ni libera', async () => {
+      const unlock = vi.fn();
+      const s = setup({ lock: vi.fn(async () => Promise.reject(new Error('nope'))), unlock });
+      (s.doc.defaultView as unknown as { matchMedia: unknown }).matchMedia = () => ({
+        matches: true,
+      });
+      await expect(s.service.exit()).resolves.toBeUndefined();
+      expect(unlock).not.toHaveBeenCalled();
+    });
+
+    it('keepOn no vuelve a bloquear en pointerup tras un bloqueo concedido', async () => {
+      const { service, doc, fire, lock } = standaloneSetup();
+      service.keepOn(fakeElement(doc, fire), 'landscape');
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(lock).toHaveBeenCalledTimes(1);
+      fire('pointerup');
+      fire('pointerup');
+      expect(lock).toHaveBeenCalledTimes(1);
+    });
+
+    it('keepOn reintenta en pointerup si el bloqueo falló', async () => {
+      const lock = vi.fn().mockRejectedValue(new Error('denied'));
+      const { service, doc, fire } = standaloneSetup(lock);
+      const el = fakeElement(doc, fire, true);
+      service.keepOn(el, 'landscape');
+      await new Promise((r) => setTimeout(r));
+      expect(lock).toHaveBeenCalledTimes(1);
+      fire('pointerup');
+      await new Promise((r) => setTimeout(r));
+      expect(lock).toHaveBeenCalledTimes(2);
+      expect(el.requestFullscreen).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('keepOn', () => {
