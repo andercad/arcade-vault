@@ -5,6 +5,12 @@ import { DestroyRef, Injectable, PLATFORM_ID, inject, signal } from '@angular/co
 /** Orientación que se bloquea al entrar a pantalla completa. */
 export type LockOrientation = Orientation;
 
+/**
+ * Espera máxima de `enter`: `requestFullscreen`/`lock` pueden quedarse sin resolver (Android, primera
+ * entrada) y el reproductor no debe quedarse esperándolos.
+ */
+const ENTER_TIMEOUT_MS = 1500;
+
 /** `ScreenOrientation` con `lock`/`unlock`, que `lib.dom` no declara. */
 interface LockableOrientation {
   lock?: (orientation: LockOrientation) => Promise<void>;
@@ -26,6 +32,8 @@ export class FullscreenService {
   // ========== State ==========
   private readonly supportedState = signal(false);
   private readonly activeState = signal(false);
+  /** Entrada en curso: las llamadas simultáneas (`keepOn` y el toque de empezar) la comparten. */
+  private inflight: Promise<boolean> | null = null;
 
   // ========== Computed ==========
   /** `true` si el navegador permite pantalla completa (`document.fullscreenEnabled`). */
@@ -41,6 +49,8 @@ export class FullscreenService {
   // ========== Public methods ==========
   /**
    * Pone `el` a pantalla completa y bloquea la orientación. Requiere un gesto del usuario.
+   * Una entrada ya en curso se reutiliza y la espera tiene tope (`ENTER_TIMEOUT_MS`): si el navegador
+   * no responde, resuelve igualmente.
    * @param el Elemento que pasa a pantalla completa.
    * @param orientation Orientación a bloquear; si el navegador no puede, se ignora.
    */
@@ -104,7 +114,21 @@ export class FullscreenService {
    * Entra según el modo (PWA: solo bloqueo; si falla o no hay PWA, pantalla completa + bloqueo).
    * @returns `true` si en la PWA el bloqueo se concedió sin pantalla completa.
    */
-  private async enterLocked(el: HTMLElement, orientation: LockOrientation): Promise<boolean> {
+  private enterLocked(el: HTMLElement, orientation: LockOrientation): Promise<boolean> {
+    if (this.inflight) return this.inflight;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), ENTER_TIMEOUT_MS);
+    });
+    const attempt = Promise.race([this.runEnter(el, orientation), timeout]).finally(() => {
+      clearTimeout(timer);
+      this.inflight = null;
+    });
+    this.inflight = attempt;
+    return attempt;
+  }
+
+  private async runEnter(el: HTMLElement, orientation: LockOrientation): Promise<boolean> {
     // PWA instalada: sin barra del navegador basta con bloquear la orientación (y no sale el aviso
     // de pantalla completa). Si el navegador no lo permite sin pantalla completa, se pide.
     if (this.standalone()) {
