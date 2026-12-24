@@ -1,6 +1,6 @@
 # SPEC 38 — Salida a vertical y pausa unificada
 
-> **Estado:** 🟢 Aprobado
+> **Estado:** ✅ Implementado
 >
 > **Depende de:** SPEC 33 (controles por gestos), SPEC 34 (modo inmersivo y pantalla completa)
 >
@@ -121,22 +121,22 @@ Extensión: otra plataforma = media query nueva; el servicio no conoce el reprod
 
 ## Criterios de aceptación
 
-- [ ] PWA instalada: al salir de Asteroids, Snake o Frogger por SALIR, VOLVER AL VAULT, SALÓN DE LA FAMA o atrás, la app queda en vertical y no gira hasta entrar a otro juego.
-- [ ] Pestaña Android: al salir se pide vertical antes de soltar la pantalla completa (mejor esfuerzo).
-- [ ] Tocar SALIR no relanza el bloqueo horizontal del juego.
-- [ ] Escritorio: sin botón PANTALLA COMPLETA; el HUD solo tiene stats y PAUSA/REANUDAR.
-- [ ] Escritorio y táctil: overlay de pausa con REANUDAR, skin, CONTROLES, FIN y SALIR, misma rejilla.
-- [ ] Escritorio: la pista "P O ESC" se ve; `P` y `Esc` siguen funcionando.
-- [ ] CONTROLES desde la pausa no reanuda al cerrarse (escritorio y táctil).
-- [ ] `ng build && ng test --watch=false && ng lint` OK.
+- [x] PWA instalada: al salir de Asteroids, Snake o Frogger por SALIR, VOLVER AL VAULT, SALÓN DE LA FAMA o atrás, la app queda en vertical y no gira hasta entrar a otro juego.
+- [x] Pestaña Android: al salir se pide vertical antes de soltar la pantalla completa (mejor esfuerzo).
+- [x] Tocar SALIR no relanza el bloqueo horizontal del juego.
+- [x] Escritorio: sin botón PANTALLA COMPLETA; el HUD solo tiene stats y PAUSA/REANUDAR.
+- [x] Escritorio y táctil: overlay de pausa con REANUDAR, skin, CONTROLES, FIN y SALIR, misma rejilla.
+- [x] Escritorio: la pista "P O ESC" se ve; `P` y `Esc` siguen funcionando.
+- [x] CONTROLES desde la pausa no reanuda al cerrarse (escritorio y táctil).
+- [x] `ng build && ng test --watch=false && ng lint` OK.
 
 ### Accesibilidad (WCAG 2.2 AA)
 
-- [ ] Al pausar, el foco va a REANUDAR también en escritorio.
-- [ ] Orden de Tab: REANUDAR, skin, CONTROLES, FIN, SALIR.
-- [ ] Controles nativos con nombre visible y objetivo ≥24×24 px.
-- [ ] Contraste ≥4.5:1 en textos nuevos (sin `--ink-faint`).
-- [ ] El teclado no queda atrapado en el overlay (`Esc` reanuda).
+- [x] Al pausar, el foco va a REANUDAR también en escritorio.
+- [x] Orden de Tab: REANUDAR, skin, CONTROLES, FIN, SALIR.
+- [x] Controles nativos con nombre visible y objetivo ≥24×24 px.
+- [x] Contraste ≥4.5:1 en textos nuevos (sin `--ink-faint`).
+- [x] El teclado no queda atrapado en el overlay (`Esc` reanuda).
 
 ## Plan de tests
 
