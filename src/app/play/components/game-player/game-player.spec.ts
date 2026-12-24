@@ -165,36 +165,13 @@ describe('GamePlayerComponent', () => {
     expect(el.querySelector('.pause-overlay')).toBeNull();
   });
 
-  it('opciones live en la barra (skin); cambiarla llama a setOption', () => {
-    const { el, fixture } = setup('tetris');
-    const select = el.querySelector<HTMLSelectElement>('.player-hud select')!;
-    expect(select).toBeTruthy();
-    const other = [...select.options].find((o) => o.value !== select.value)!;
-    select.value = other.value;
-    select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-    expect(calls).toContain(`setOption:skin=${other.value}`);
-  });
-
-  it('en escritorio la pausa no ofrece REINICIAR ni menú de opciones', () => {
+  it('la pausa no ofrece REINICIAR en ningún juego y solo lleva opciones live', () => {
     for (const id of ['asteroids', 'tetris', 'arkanoid', 'snake', 'frogger']) {
       const { el, emit } = setup(id);
       emit({ status: 'paused' });
-      expect(el.querySelector('.pause-options'), id).toBeNull();
+      expect(el.querySelector('.pause-menu'), id).not.toBeNull();
       expect(el.textContent, id).not.toContain('REINICIAR');
     }
-  });
-
-  it('FIN llama a end() del motor', () => {
-    const { click } = setup();
-    click('FIN');
-    expect(calls).toEqual(['end']);
-  });
-
-  it('SALIR enlaza al detalle del juego', () => {
-    const { el } = setup('snake');
-    const salir = [...el.querySelectorAll('a')].find((a) => a.textContent?.includes('SALIR'))!;
-    expect(salir.getAttribute('href')).toBe('/juegos/snake');
   });
 
   it('fin de partida: modal de invitado con enlaces y puntuación final', () => {
@@ -249,18 +226,25 @@ describe('GamePlayerComponent', () => {
   describe('ayuda de controles', () => {
     const dialog = (el: HTMLElement) => el.querySelector('dialog')!;
 
-    it('CONTROLES abre el diálogo del juego y pausa la partida', () => {
-      const { el, click } = setup('snake');
+    /** Abre la ayuda como lo hace el reproductor con la partida en marcha (el botón vive en la pausa). */
+    const openWhilePlaying = (fixture: { componentInstance: unknown }) =>
+      (fixture.componentInstance as { openControls: () => void }).openControls();
+
+    it('CONTROLES (en el menú de pausa) abre el diálogo del juego', () => {
+      const { el, emit, click } = setup('snake');
       expect(dialog(el).hasAttribute('open')).toBe(false);
+      emit({ status: 'paused' });
       click('CONTROLES');
       expect(dialog(el).hasAttribute('open')).toBe(true);
-      expect(calls).toEqual(['pause']);
+      expect(calls).toEqual([]);
       expect(dialog(el).textContent).toContain('Flechas / WASD');
     });
 
-    it('cerrar la ayuda reanuda si la pausó ella', () => {
-      const { el, click } = setup();
-      click('CONTROLES');
+    it('con la partida en marcha abre la ayuda y la pausa; al cerrar reanuda', () => {
+      const { fixture, el } = setup();
+      openWhilePlaying(fixture);
+      expect(dialog(el).hasAttribute('open')).toBe(true);
+      expect(calls).toEqual(['pause']);
       dialog(el).close();
       expect(calls).toEqual(['pause', 'resume']);
     });
@@ -274,19 +258,19 @@ describe('GamePlayerComponent', () => {
     });
 
     it('con la partida terminada no pausa ni reanuda', () => {
-      const { el, finish, click } = setup();
+      const { fixture, el, finish } = setup();
       finish(1);
-      click('CONTROLES');
+      openWhilePlaying(fixture);
       expect(dialog(el).hasAttribute('open')).toBe(true);
       dialog(el).close();
       expect(calls).toEqual([]);
     });
 
     it('cerrar dos veces no reanuda dos veces', () => {
-      const { el, click } = setup();
-      click('CONTROLES');
+      const { fixture, el } = setup();
+      openWhilePlaying(fixture);
       dialog(el).close();
-      click('CONTROLES');
+      openWhilePlaying(fixture);
       dialog(el).close();
       expect(calls).toEqual(['pause', 'resume', 'pause', 'resume']);
     });
@@ -481,32 +465,9 @@ describe('GamePlayerComponent', () => {
         b.textContent?.includes('PANTALLA COMPLETA'),
       );
 
-    it('sin soporte no hay botón', () => {
-      fullscreen.supported.set(false);
-      const { el } = setup();
+    it('escritorio: no hay botón de pantalla completa aunque el navegador la soporte', () => {
+      const { el } = setup('asteroids');
       expect(fsButton(el)).toBeUndefined();
-    });
-
-    it('con soporte muestra el botón y entra en .av-player con landscape (juego ancho)', () => {
-      const { el, click } = setup('asteroids');
-      expect(fsButton(el)?.textContent?.trim()).toBe('PANTALLA COMPLETA');
-      click('PANTALLA COMPLETA');
-      expect(fullscreen.enter).toHaveBeenCalledWith(el.querySelector('.av-player'), 'landscape');
-    });
-
-    it('pide portrait en un juego alto', () => {
-      const { click } = setup('tetris');
-      click('PANTALLA COMPLETA');
-      expect(fullscreen.enter.mock.calls[0][1]).toBe('portrait');
-    });
-
-    it('el texto sigue a active y el clic con active sale', () => {
-      const { fixture, el, click } = setup();
-      fullscreen.active.set(true);
-      fixture.detectChanges();
-      expect(fsButton(el)?.textContent?.trim()).toBe('SALIR DE PANTALLA COMPLETA');
-      click('SALIR DE PANTALLA COMPLETA');
-      expect(fullscreen.exit).toHaveBeenCalled();
       expect(fullscreen.enter).not.toHaveBeenCalled();
     });
 
@@ -593,12 +554,13 @@ describe('GamePlayerComponent', () => {
         b.classList.contains('player-option') ? 'OPCION' : b.textContent?.trim(),
       );
 
-    it('escritorio: HUD con FIN, CONTROLES, SALIR y opciones live; sin menú en la pausa', () => {
+    it('escritorio: el HUD solo tiene un botón PAUSA/REANUDAR y ninguna opción live', () => {
       const { el, emit } = setup('tetris');
-      expect(hudButtons(el)).toEqual(['PAUSA', 'FIN', 'CONTROLES', 'SALIR', 'PANTALLA COMPLETA']);
-      expect(el.querySelector('.player-hud .player-option')).toBeTruthy();
+      expect(hudButtons(el)).toEqual(['PAUSA']);
+      expect(el.querySelector('.player-hud .player-option')).toBeNull();
+      expect(el.querySelector('.player-hud select')).toBeNull();
       emit({ status: 'paused' });
-      expect(menu(el)).toBeNull();
+      expect(hudButtons(el)).toEqual(['REANUDAR']);
     });
 
     it('táctil: el HUD solo tiene PAUSA, sin PANTALLA COMPLETA ni opciones live', () => {
@@ -608,11 +570,58 @@ describe('GamePlayerComponent', () => {
       expect(el.querySelector('.player-hud .player-option')).toBeNull();
     });
 
-    it('táctil: sin soporte de pantalla completa el HUD también es solo PAUSA', () => {
+    it('escritorio: la pausa muestra el menú completo y la pista de teclado', () => {
+      const { el, emit } = setup('tetris');
+      emit({ status: 'paused' });
+      expect(menuLabels(el)).toEqual(['REANUDAR', 'OPCION', 'CONTROLES', 'FIN', 'SALIR']);
+      expect(el.querySelector('.pause-overlay .pause-hint')?.textContent).toContain('P O ESC');
+    });
+
+    it('táctil: la pausa no muestra la pista de teclado', () => {
       coarse.set(true);
-      fullscreen.supported.set(false);
-      const { el } = setup('tetris');
-      expect(hudButtons(el)).toEqual(['PAUSA']);
+      const { el, emit } = setup('tetris');
+      emit({ status: 'paused' });
+      expect(el.querySelector('.pause-overlay .pause-hint')).toBeNull();
+    });
+
+    it('escritorio: el foco va a REANUDAR al pausar', () => {
+      const { fixture, el, emit } = setup('tetris');
+      document.body.appendChild(el);
+      emit({ status: 'paused' });
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(menu(el)!.querySelector('button'));
+      el.remove();
+    });
+
+    it('escritorio: REANUDAR, skin, FIN y SALIR del menú funcionan', () => {
+      const { fixture, el, emit } = setup('snake');
+      emit({ status: 'paused' });
+      menu(el)!.querySelector('button')!.click();
+      expect(calls).toEqual(['resume']);
+      const select = menu(el)!.querySelector('select')!;
+      const other = [...select.options].find((o) => o.value !== select.value)!;
+      select.value = other.value;
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(calls).toContain(`setOption:skin=${other.value}`);
+      [...menu(el)!.querySelectorAll('button')]
+        .find((b) => b.textContent?.trim() === 'FIN')!
+        .click();
+      expect(calls).toContain('end');
+      const exit = [...menu(el)!.querySelectorAll('a')].find(
+        (x) => x.textContent?.trim() === 'SALIR',
+      )!;
+      expect(exit.getAttribute('href')).toBe('/juegos/snake');
+    });
+
+    it('escritorio: CONTROLES desde la pausa no reanuda al cerrar', () => {
+      const { el, emit } = setup('tetris');
+      emit({ status: 'paused' });
+      [...menu(el)!.querySelectorAll('button')]
+        .find((b) => b.textContent?.trim() === 'CONTROLES')!
+        .click();
+      el.querySelector('dialog')!.close();
+      expect(calls).toEqual([]);
     });
 
     it('táctil: todos los juegos tienen el mismo menú: REANUDAR, skin, CONTROLES, FIN y SALIR', () => {

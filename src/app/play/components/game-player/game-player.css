@@ -87,6 +87,10 @@
   flex-wrap: nowrap;
   justify-content: center;
 }
+/* Contraste ≥4.5:1 también en escritorio (la base usa --ink-faint) */
+.pause-menu .player-option .l {
+  color: var(--ink-dim);
+}
 .pause-menu .player-option select {
   flex: 1 1 auto;
   min-width: 0;

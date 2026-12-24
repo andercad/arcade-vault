@@ -102,6 +102,47 @@ describe('FullscreenService', () => {
     expect(b.service.active()).toBe(true);
   });
 
+  describe('entrada colgada o simultánea', () => {
+    it('comparte la entrada en curso: dos llamadas, un requestFullscreen', async () => {
+      const { service, doc, fire } = setup({ lock: vi.fn(async () => undefined) });
+      const el = fakeElement(doc, fire);
+      await Promise.all([service.enter(el, 'landscape'), service.enter(el, 'landscape')]);
+      expect(el.requestFullscreen).toHaveBeenCalledTimes(1);
+    });
+
+    it('enter resuelve tras el tope aunque requestFullscreen no responda', async () => {
+      vi.useFakeTimers();
+      try {
+        const { service, doc, fire } = setup();
+        const el = fakeElement(doc, fire);
+        el.requestFullscreen.mockImplementation(() => new Promise<void>(() => undefined));
+        let done = false;
+        void service.enter(el, 'landscape').then(() => (done = true));
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(done).toBe(false);
+        await vi.advanceTimersByTimeAsync(600);
+        expect(done).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('tras el tope se puede volver a intentar', async () => {
+      vi.useFakeTimers();
+      try {
+        const { service, doc, fire } = setup();
+        const el = fakeElement(doc, fire);
+        el.requestFullscreen.mockImplementation(() => new Promise<void>(() => undefined));
+        void service.enter(el, 'landscape');
+        await vi.advanceTimersByTimeAsync(2000);
+        void service.enter(el, 'landscape');
+        expect(el.requestFullscreen).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   it('exit llama a exitFullscreen y unlock', async () => {
     const unlock = vi.fn();
     const { service, doc, fire } = setup({ unlock });
@@ -219,6 +260,7 @@ describe('FullscreenService', () => {
       const el = fakeElement(doc, fire, true);
       service.keepOn(el, 'portrait');
       expect(el.requestFullscreen).toHaveBeenCalledTimes(1);
+      await new Promise((r) => setTimeout(r));
       fire('pointerup');
       expect(el.requestFullscreen).toHaveBeenCalledTimes(2);
     });

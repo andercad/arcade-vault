@@ -43,8 +43,10 @@ const controlsSeenKey = (gameId: string) => `av:controls-seen:${gameId}`;
 const INITIAL_SNAPSHOT: GameSnapshot = { score: 0, status: 'playing', hud: [] };
 
 /**
- * Reproductor de un juego (en táctil, a pantalla completa y sin botón para ello): HUD del adaptador, opciones `live` en la barra, pausa (botón; `P`/`Esc` los gestiona el motor), fin, menú de fin y
- * mando táctil. Con sesión guarda la puntuación una vez por partida (SPEC 18/26: el servidor pone
+ * Reproductor de un juego (en táctil, a pantalla completa y sin botón para ello): HUD del adaptador
+ * con un único botón PAUSA/REANUDAR y, en la pausa, un menú común a escritorio y táctil (REANUDAR,
+ * opciones `live`, CONTROLES, FIN, SALIR; `P`/`Esc` los gestiona el motor), menú de fin y gestos
+ * táctiles. Con sesión guarda la puntuación una vez por partida (SPEC 18/26: el servidor pone
  * el nombre); el invitado juega y su puntuación queda pendiente hasta que inicie sesión (SPEC 35).
  * @example
  * ```html
@@ -75,7 +77,7 @@ export class GamePlayerComponent {
   private readonly pendingScore = inject(PendingScoreStore);
   private readonly network = inject(NetworkStatusService);
   protected readonly coarsePointer = inject(CoarsePointerService);
-  protected readonly fullscreen = inject(FullscreenService);
+  private readonly fullscreen = inject(FullscreenService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly canvas = viewChild.required<GameControl>('canvas');
@@ -128,7 +130,7 @@ export class GamePlayerComponent {
   /** Puntuación mínima para guardar en este juego. */
   protected readonly minScore = computed(() => minScoreFor(this.game().id));
   protected readonly options = computed(() => this.definition().options ?? []);
-  /** Opciones `live`: siempre en el HUD (y en el menú de pausa en táctil). */
+  /** Opciones `live` (skin…): van en el menú de pausa. */
   protected readonly liveOptions = computed(() =>
     this.options().filter((o) => o.appliesOn === 'live'),
   );
@@ -167,7 +169,7 @@ export class GamePlayerComponent {
     afterRenderEffect(() => {
       if (this.waiting() && this.snap().status === 'playing') this.canvas().pause();
     });
-    // Táctil: al abrir la pausa el foco va a REANUDAR (el menú sustituye a los botones del HUD).
+    // Al abrir la pausa el foco va a REANUDAR (escritorio y táctil).
     afterRenderEffect(() => {
       if (this.paused()) this.resumeButton()?.nativeElement.focus();
     });
@@ -203,12 +205,6 @@ export class GamePlayerComponent {
   protected togglePause(): void {
     if (this.paused()) this.canvas().resume();
     else this.canvas().pause();
-  }
-
-  /** Entra a pantalla completa (`.av-player`, orientación según la proporción) o sale de ella. */
-  protected toggleFullscreen(): void {
-    if (this.fullscreen.active()) void this.fullscreen.exit();
-    else void this.fullscreen.enter(this.playerEl().nativeElement, this.orientation());
   }
 
   /** El motor avisa del final vía `gameOver`. */
