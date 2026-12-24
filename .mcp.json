@@ -3,6 +3,10 @@
     "neon": {
       "type": "http",
       "url": "https://mcp.neon.tech/mcp?projectId=weathered-rice-34600788"
+    },
+    "neon-prod": {
+      "type": "http",
+      "url": "https://mcp.neon.tech/mcp?readonly=true&projectId=weathered-rice-34600788"
     }
   }
 }
