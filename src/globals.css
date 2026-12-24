@@ -1631,14 +1631,7 @@ a {
   gap: 6px 10px;
   min-width: 0;
 }
-/* Opciones "en vivo": dentro del HUD, etiqueta sobre el selector como .hud-stat */
-.player-hud .player-option {
-  flex-direction: column;
-  flex-wrap: nowrap;
-  align-items: flex-start;
-  gap: 4px;
-}
-/* Menú del overlay de pausa (táctil) */
+/* Menú del overlay de pausa (escritorio y táctil) */
 .pause-options {
   display: flex;
   flex-direction: column;
@@ -1706,16 +1699,6 @@ a {
     font-size: 11px;
     white-space: nowrap;
   }
-  .player-hud .player-option {
-    flex: 1 1 100%;
-    flex-direction: row;
-    align-items: center;
-    gap: 6px;
-  }
-  .player-hud .player-option select {
-    flex: 1;
-    min-width: 0;
-  }
   .player-option .l {
     font-size: 8px;
     letter-spacing: 0.06em;
@@ -1765,8 +1748,7 @@ a {
    canvas ocupa el resto del alto (100svh − HUD − marcos). Vale en vertical y en horizontal. */
 @media (pointer: coarse) {
   /* Texto del HUD inmersivo y del menú de pausa con contraste ≥4.5:1 (no --ink-faint) */
-  .player-hud .hud-stat .l,
-  .pause-menu .player-option .l {
+  .player-hud .hud-stat .l {
     color: var(--ink-dim);
   }
   body:has(.av-player) app-nav,

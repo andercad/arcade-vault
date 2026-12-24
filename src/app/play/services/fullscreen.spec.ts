@@ -102,6 +102,47 @@ describe('FullscreenService', () => {
     expect(b.service.active()).toBe(true);
   });
 
+  describe('entrada colgada o simultánea', () => {
+    it('comparte la entrada en curso: dos llamadas, un requestFullscreen', async () => {
+      const { service, doc, fire } = setup({ lock: vi.fn(async () => undefined) });
+      const el = fakeElement(doc, fire);
+      await Promise.all([service.enter(el, 'landscape'), service.enter(el, 'landscape')]);
+      expect(el.requestFullscreen).toHaveBeenCalledTimes(1);
+    });
+
+    it('enter resuelve tras el tope aunque requestFullscreen no responda', async () => {
+      vi.useFakeTimers();
+      try {
+        const { service, doc, fire } = setup();
+        const el = fakeElement(doc, fire);
+        el.requestFullscreen.mockImplementation(() => new Promise<void>(() => undefined));
+        let done = false;
+        void service.enter(el, 'landscape').then(() => (done = true));
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(done).toBe(false);
+        await vi.advanceTimersByTimeAsync(600);
+        expect(done).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('tras el tope se puede volver a intentar', async () => {
+      vi.useFakeTimers();
+      try {
+        const { service, doc, fire } = setup();
+        const el = fakeElement(doc, fire);
+        el.requestFullscreen.mockImplementation(() => new Promise<void>(() => undefined));
+        void service.enter(el, 'landscape');
+        await vi.advanceTimersByTimeAsync(2000);
+        void service.enter(el, 'landscape');
+        expect(el.requestFullscreen).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   it('exit llama a exitFullscreen y unlock', async () => {
     const unlock = vi.fn();
     const { service, doc, fire } = setup({ unlock });
@@ -164,6 +205,53 @@ describe('FullscreenService', () => {
       expect(el.requestFullscreen).toHaveBeenCalled();
       expect(lock).toHaveBeenCalledTimes(2);
     });
+
+    it('exit bloquea vertical y no libera la orientación', async () => {
+      const unlock = vi.fn();
+      const lock = vi.fn(async () => undefined);
+      const s = setup({ lock, unlock });
+      (s.doc.defaultView as unknown as { matchMedia: unknown }).matchMedia = () => ({
+        matches: true,
+      });
+      await s.service.exit();
+      expect(lock).toHaveBeenCalledWith('portrait');
+      expect(unlock).not.toHaveBeenCalled();
+      expect(s.doc.exitFullscreen).not.toHaveBeenCalled();
+    });
+
+    it('exit con lock que rechaza no lanza ni libera', async () => {
+      const unlock = vi.fn();
+      const s = setup({ lock: vi.fn(async () => Promise.reject(new Error('nope'))), unlock });
+      (s.doc.defaultView as unknown as { matchMedia: unknown }).matchMedia = () => ({
+        matches: true,
+      });
+      await expect(s.service.exit()).resolves.toBeUndefined();
+      expect(unlock).not.toHaveBeenCalled();
+    });
+
+    it('keepOn no vuelve a bloquear en pointerup tras un bloqueo concedido', async () => {
+      const { service, doc, fire, lock } = standaloneSetup();
+      service.keepOn(fakeElement(doc, fire), 'landscape');
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(lock).toHaveBeenCalledTimes(1);
+      fire('pointerup');
+      fire('pointerup');
+      expect(lock).toHaveBeenCalledTimes(1);
+    });
+
+    it('keepOn reintenta en pointerup si el bloqueo falló', async () => {
+      const lock = vi.fn().mockRejectedValue(new Error('denied'));
+      const { service, doc, fire } = standaloneSetup(lock);
+      const el = fakeElement(doc, fire, true);
+      service.keepOn(el, 'landscape');
+      await new Promise((r) => setTimeout(r));
+      expect(lock).toHaveBeenCalledTimes(1);
+      fire('pointerup');
+      await new Promise((r) => setTimeout(r));
+      expect(lock).toHaveBeenCalledTimes(2);
+      expect(el.requestFullscreen).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('keepOn', () => {
@@ -172,6 +260,7 @@ describe('FullscreenService', () => {
       const el = fakeElement(doc, fire, true);
       service.keepOn(el, 'portrait');
       expect(el.requestFullscreen).toHaveBeenCalledTimes(1);
+      await new Promise((r) => setTimeout(r));
       fire('pointerup');
       expect(el.requestFullscreen).toHaveBeenCalledTimes(2);
     });
