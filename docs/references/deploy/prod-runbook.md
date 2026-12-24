@@ -1,6 +1,6 @@
 # Runbook: producción (Neon + Neon Auth + Vercel)
 
-Claude **no** escribe en prod: solo lee (Neon, rama `production`, con un rol de solo lectura; apartado 8). Todo lo demás lo haces tú en los paneles. Solo estructura + seeds (los usuarios y puntuaciones de prueba de dev no se migran).
+Claude **no** escribe en prod: solo lee (Neon, rama `production`, por el MCP `neon-prod` con `readonly=true`, que Neon impone; el hook `neon-guard` bloquea `mcp__neon__*` fuera de `develop`; el rol `claude_reader` del apartado 8 es una alternativa por SQL). Todo lo demás lo haces tú en los paneles. Solo estructura + seeds (los usuarios y puntuaciones de prueba de dev no se migran).
 
 Producción es **un único proyecto de Vercel** (Angular, SPEC 24-29). Raíz del repo = la app: _Root Directory_ `.`, preset **Other**, `vercel.json` (instalación con `npm ci`, salida `dist/arcade-vault/browser`, función `api/index.mjs`), _Production Branch_ `master`. El proyecto antiguo de Next sigue en Vercel solo para redirigir con 308 a Angular (su Git está desconectado y sin variables secretas); el 308 vive en la rama `master` anterior a la SPEC 29 y no se vuelve a desplegar.
 

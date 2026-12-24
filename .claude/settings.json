@@ -1,4 +1,48 @@
 {
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__neon__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/neon-guard.mjs\""
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "deny": [
+      "mcp__neon__set_default_branch",
+      "mcp__neon__update_project",
+      "mcp__neon__recover_project",
+      "mcp__neon__delete_branch",
+      "mcp__neon__reset_from_parent",
+      "mcp__neon__finalize_branch_restore",
+      "mcp__neon__restore_snapshot",
+      "mcp__neon__delete_snapshot",
+      "mcp__neon__set_snapshot_schedule",
+      "mcp__neon__delete_postgres_database",
+      "mcp__neon__delete_postgres_role",
+      "mcp__neon__reset_postgres_role_password",
+      "mcp__neon__delete_postgres_endpoint",
+      "mcp__neon__suspend_postgres_endpoint",
+      "mcp__neon__create_credential",
+      "mcp__neon__revoke_credential",
+      "mcp__neon__rotate_credential",
+      "mcp__neon__delete_auth_user",
+      "mcp__neon__disable_auth",
+      "mcp__neon__delete_auth_oauth_client",
+      "mcp__neon__delete_auth_oauth_provider",
+      "mcp__neon__rotate_auth_oauth_client_secret",
+      "mcp__neon__delete_data_api",
+      "mcp__neon__delete_function",
+      "mcp__neon__delete_storage_bucket",
+      "mcp__neon__delete_storage_object",
+      "mcp__neon__delete_storage_objects_by_prefix"
+    ]
+  },
   "enabledPlugins": {
     "security-guidance@claude-plugins-official": true,
     "chrome-devtools-mcp@claude-plugins-official": true,
