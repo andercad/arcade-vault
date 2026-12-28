@@ -1,0 +1,36 @@
+:host {
+  display: block;
+}
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 8px 16px;
+  background: #06222a;
+  border-bottom: 1px solid var(--cyan);
+}
+.text {
+  margin: 0;
+  font-size: 9px;
+  line-height: 1.7;
+  color: var(--ink);
+  text-align: center;
+}
+.actions {
+  display: flex;
+  gap: 10px;
+}
+.btn {
+  min-height: 28px;
+  padding: 6px 14px;
+}
+.btn.ghost {
+  border-color: var(--ink-dim);
+}
+/* Hacia dentro: el `clip-path` de `.btn` recorta un contorno exterior. */
+.btn:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: -4px;
+}

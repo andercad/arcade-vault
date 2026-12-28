@@ -1,8 +1,8 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import type { SessionUser } from '@shared/models';
-import { AuthService, SessionService } from '@shared/services';
+import type { InstallMode, SessionUser } from '@shared/models';
+import { AuthService, InstallService, SessionService } from '@shared/services';
 import { of } from 'rxjs';
 import { NavComponent } from './nav';
 
@@ -17,6 +17,8 @@ describe('NavComponent', () => {
   let router: Router;
   const user = signal<SessionUser | null>(null);
   const loading = signal(false);
+  const mode = signal<InstallMode>(null);
+  const install = vi.fn().mockResolvedValue('accepted');
   const signOutCall = vi.fn(() => of(undefined));
 
   const routes = ['', 'juegos', 'juegos/:id', 'salon-de-la-fama', 'about', 'login'].map((path) => ({
@@ -27,11 +29,14 @@ describe('NavComponent', () => {
   beforeEach(async () => {
     user.set(null);
     loading.set(false);
+    mode.set(null);
+    install.mockClear();
     signOutCall.mockClear();
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
         { provide: SessionService, useValue: { user, loading } },
+        { provide: InstallService, useValue: { mode, install } },
         { provide: AuthService, useValue: { signOut: signOutCall } },
       ],
     });
@@ -139,6 +144,24 @@ describe('NavComponent', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(document.activeElement).toBe(outside);
     outside.remove();
+  });
+
+  describe('instalar app (SPEC 39)', () => {
+    const option = () => panel().querySelector<HTMLButtonElement>('app-install-button button');
+
+    it('sin forma de instalar no hay opción', () => {
+      expect(option()).toBeNull();
+    });
+
+    it('la monta en el panel; cerrado queda dentro del inert y abierto instala', async () => {
+      mode.set('prompt');
+      fixture.detectChanges();
+      expect(option()!.closest('[inert]')).toBe(panel());
+      await openPanel();
+      expect(option()!.closest('[inert]')).toBeNull();
+      option()!.click();
+      expect(install).toHaveBeenCalledOnce();
+    });
   });
 
   describe('cuenta', () => {

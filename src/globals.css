@@ -545,6 +545,8 @@ a {
   border-left: 1px solid var(--line);
   z-index: 60;
   padding: 24px 20px;
+  /* En apaisado las opciones no caben: el panel se desplaza. */
+  overflow-y: auto;
   transform: translateX(100%);
   /* Cerrado: fuera del layout (un fixed desplazado ensancha el viewport en la PWA instalada) */
   visibility: hidden;

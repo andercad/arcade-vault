@@ -1,0 +1,14 @@
+@if (mode()) {
+  <button
+    type="button"
+    class="btn"
+    [attr.aria-expanded]="instructions() ? expanded() : null"
+    [attr.aria-controls]="instructions() ? helpId : null"
+    (click)="activate()"
+  >
+    Instalar app
+  </button>
+  @if (instructions(); as steps) {
+    <p class="pixel help" [id]="helpId" [hidden]="!expanded()">{{ steps }}</p>
+  }
+}

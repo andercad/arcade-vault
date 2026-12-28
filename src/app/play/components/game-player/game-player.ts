@@ -22,6 +22,7 @@ import { getGameDefinition } from '@/lib/game-registry';
 import type { Game } from '@/lib/games';
 import { minScoreFor } from '@/lib/min-score';
 import {
+  InstallService,
   NetworkStatusService,
   ScoreQueueStore,
   ScoresService,
@@ -81,6 +82,7 @@ export class GamePlayerComponent {
   private readonly scores = inject(ScoresService);
   private readonly scoreQueue = inject(ScoreQueueStore);
   private readonly network = inject(NetworkStatusService);
+  private readonly installer = inject(InstallService);
   protected readonly coarsePointer = inject(CoarsePointerService);
   private readonly fullscreen = inject(FullscreenService);
   private readonly destroyRef = inject(DestroyRef);
@@ -234,6 +236,7 @@ export class GamePlayerComponent {
     this.finalScore.set(score);
     this.saveState.set('idle');
     this.finished.set(null);
+    this.installer.markPlayed(); // cuenta como partida aunque no llegue al mínimo (SPEC 39)
     if (score < this.minScore()) return; // por debajo del mínimo del juego no se guarda
     const { id: gameId, title: gameTitle } = this.game();
     const ownerId = this.session.knownUser()?.id ?? null;

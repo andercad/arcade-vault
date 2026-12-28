@@ -1,0 +1,15 @@
+@if (visible()) {
+  <div class="notice">
+    @if (instructions(); as steps) {
+      <p class="pixel text">{{ steps }}</p>
+    } @else {
+      <p class="pixel text">INSTALA ARCADE VAULT · JUEGA A PANTALLA COMPLETA Y SIN CONEXIÓN</p>
+    }
+    <div class="actions">
+      @if (mode() === 'prompt') {
+        <button type="button" class="btn" (click)="install()">INSTALAR</button>
+      }
+      <button type="button" class="btn ghost" (click)="dismiss()">AHORA NO</button>
+    </div>
+  </div>
+}

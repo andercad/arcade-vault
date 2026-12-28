@@ -8,6 +8,7 @@ import type { GameDefinition } from '@/lib/game-registry';
 import type { Game } from '@/lib/games';
 import type { LastUser, SessionUser } from '@shared/models';
 import {
+  InstallService,
   NetworkStatusService,
   ScoreQueueStore,
   ScoresService,
@@ -31,6 +32,7 @@ const session = {
   loading: signal(false),
 };
 const coarse = signal(false);
+const markPlayed = vi.fn();
 const stopKeepOn = vi.fn();
 const fullscreen = {
   supported: signal(true),
@@ -86,6 +88,7 @@ describe('GamePlayerComponent', () => {
       this.dispatchEvent(new Event('close'));
     };
     calls.length = 0;
+    markPlayed.mockReset();
     enqueue.mockReset().mockResolvedValue(true);
     submitScore.mockReset().mockReturnValue(of(undefined));
     session.user.set(null);
@@ -103,6 +106,7 @@ describe('GamePlayerComponent', () => {
         { provide: ScoresService, useValue: { submitScore } },
         { provide: ScoreQueueStore, useValue: { add: enqueue } },
         { provide: NetworkStatusService, useValue: network },
+        { provide: InstallService, useValue: { markPlayed } },
         { provide: CoarsePointerService, useValue: { coarse } },
         { provide: FullscreenService, useValue: fullscreen },
       ],
@@ -820,6 +824,20 @@ describe('GamePlayerComponent', () => {
         (a) => a.textContent?.trim() === 'SALIR',
       )!;
       expect(exit.getAttribute('href')).toBe('/juegos/snake');
+    });
+  });
+
+  describe('partida terminada para el aviso de instalar (SPEC 39)', () => {
+    it.each([900, 0])('al terminar con %i puntos llama a markPlayed', (score) => {
+      const { finish } = setup('snake');
+      finish(score);
+      expect(markPlayed).toHaveBeenCalledOnce();
+    });
+
+    it('salir sin terminar no la cuenta', () => {
+      const { fixture } = setup('snake');
+      fixture.destroy();
+      expect(markPlayed).not.toHaveBeenCalled();
     });
   });
 });
