@@ -2,7 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { AuthService, NavigationService } from '@shared/services';
+import type { QueuedScore } from '@shared/models';
+import { AuthService, NavigationService, ScoreQueueStore } from '@shared/services';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, of, throwError } from 'rxjs';
 import { EMAIL_ERROR, PASSWORD_ERROR, USERNAME_ERROR } from '@/lib/auth-validation';
@@ -16,6 +17,7 @@ describe('AuthFormComponent', () => {
   const signUp = vi.fn();
   const resendCode = vi.fn();
   const assign = vi.fn();
+  const list = vi.fn<() => Promise<Partial<QueuedScore>[]>>().mockResolvedValue([]);
 
   function setup(inputs: Record<string, unknown> = {}): void {
     signIn.mockReset().mockReturnValue(of(undefined));
@@ -29,6 +31,7 @@ describe('AuthFormComponent', () => {
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { signIn, signUp, resendCode } },
         { provide: NavigationService, useValue: { assign } },
+        { provide: ScoreQueueStore, useValue: { list } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -318,36 +321,34 @@ describe('AuthFormComponent', () => {
 
   describe('puntuación pendiente del invitado', () => {
     const notice = () => el.querySelector('.pending-score-notice');
+    const queued = { gameId: 'asteroids', gameTitle: 'Asteroids', score: 12340 };
 
-    beforeEach(() => sessionStorage.clear());
-    afterEach(() => sessionStorage.clear());
+    afterEach(() => list.mockResolvedValue([]));
 
-    it('con pendiente muestra el aviso como estado, con puntos formateados y juego', () => {
-      sessionStorage.setItem(
-        'av_pending_score',
-        JSON.stringify({
-          v: 1,
-          gameId: 'asteroids',
-          gameTitle: 'Asteroids',
-          score: 12340,
-          endedAt: '2026-12-14T10:00:00.000Z',
-        }),
-      );
+    async function render(entries: Partial<QueuedScore>[]): Promise<void> {
+      list.mockResolvedValue(entries);
       setup();
+      await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+    }
+
+    it('con pendiente del invitado muestra el aviso como estado, con puntos y juego', async () => {
+      await render([{ ...queued, ownerId: null }]);
       expect(notice()?.getAttribute('role')).toBe('status');
+      expect(notice()?.closest('[aria-live="polite"]')).toBeTruthy();
       expect(notice()?.textContent?.trim()).toBe(
         `TIENES ${(12340).toLocaleString('es-ES')} PTS EN ASTEROIDS PENDIENTES · SE GUARDARÁN AL ENTRAR`,
       );
     });
 
-    it('sin pendiente no aparece', () => {
-      setup();
+    it('cola vacía: no aparece', async () => {
+      await render([]);
       expect(notice()).toBeNull();
     });
 
-    it('una pendiente inválida no aparece', () => {
-      sessionStorage.setItem('av_pending_score', '{roto');
-      setup();
+    it('la de un usuario no se anuncia', async () => {
+      await render([{ ...queued, ownerId: 'u1' }]);
       expect(notice()).toBeNull();
     });
   });

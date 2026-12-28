@@ -9,6 +9,7 @@ import {
   inject,
   input,
   linkedSignal,
+  signal,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -22,20 +23,24 @@ import type { Game } from '@/lib/games';
 import { minScoreFor } from '@/lib/min-score';
 import {
   NetworkStatusService,
-  PendingScoreStore,
+  ScoreQueueStore,
   ScoresService,
   SessionService,
 } from '@shared/services';
+import { isNetworkError, uuidV4 } from '@shared/utils';
 import { GameCanvasComponent, type GameControl } from '../game-canvas/game-canvas';
 import { CoarsePointerService, FullscreenService, type LockOrientation } from '@play/services';
 import { ControlsHelpComponent } from '../controls-help/controls-help';
 import { TouchSurfaceComponent } from '../touch-surface/touch-surface';
 
 /**
- * Estado del guardado de la puntuación al terminar la partida. `offline`: falló sin red (sin
- * reintento; la cola de puntuaciones es de la SPEC 32).
+ * Estado del guardado de la puntuación al terminar la partida. `queued`: en la cola a la espera de
+ * red; `offline`: no se pudo guardar ni encolar (sin reintento).
  */
-type SaveState = 'idle' | 'saving' | 'saved' | 'error' | 'offline';
+type SaveState = 'idle' | 'saving' | 'saved' | 'error' | 'queued' | 'offline';
+
+/** Partida terminada, tal como se envía o se encola. */
+type FinishedGame = Parameters<ScoreQueueStore['add']>[0];
 
 /** Clave de `localStorage` que marca que la ayuda de controles ya se vio en ese juego. */
 const controlsSeenKey = (gameId: string) => `av:controls-seen:${gameId}`;
@@ -47,7 +52,7 @@ const INITIAL_SNAPSHOT: GameSnapshot = { score: 0, status: 'playing', hud: [] };
  * con un único botón PAUSA/REANUDAR y, en la pausa, un menú común a escritorio y táctil (REANUDAR,
  * opciones `live`, CONTROLES, FIN, SALIR; `P`/`Esc` los gestiona el motor), menú de fin y gestos
  * táctiles. Con sesión guarda la puntuación una vez por partida (SPEC 18/26: el servidor pone
- * el nombre); el invitado juega y su puntuación queda pendiente hasta que inicie sesión (SPEC 35).
+ * el nombre); sin red, o como invitado, queda en la cola hasta que haya red y sesión (SPEC 32).
  * @example
  * ```html
  * <app-game-player [game]="game" />
@@ -74,7 +79,7 @@ export class GamePlayerComponent {
   // ========== State ==========
   private readonly session = inject(SessionService);
   private readonly scores = inject(ScoresService);
-  private readonly pendingScore = inject(PendingScoreStore);
+  private readonly scoreQueue = inject(ScoreQueueStore);
   private readonly network = inject(NetworkStatusService);
   protected readonly coarsePointer = inject(CoarsePointerService);
   private readonly fullscreen = inject(FullscreenService);
@@ -84,6 +89,11 @@ export class GamePlayerComponent {
   private readonly controlsHelp = viewChild<ControlsHelpComponent>('help');
   private readonly resumeButton = viewChild<ElementRef<HTMLElement>>('resume');
   private readonly playerEl = viewChild.required<ElementRef<HTMLElement>>('player');
+  /**
+   * Última partida guardable. Su `clientId` es el mismo en el envío directo, el reintento y la
+   * cola; `ownerId: null` es del invitado.
+   */
+  protected readonly finished = signal<FinishedGame | null>(null);
   /** La pausa la puso la ayuda (y solo entonces la reanuda al cerrarse). */
   private pausedByHelp = false;
   /**
@@ -121,10 +131,13 @@ export class GamePlayerComponent {
   );
 
   // ========== Computed ==========
-  protected readonly user = this.session.user;
-  /** Nombre del HUD: `—` mientras se resuelve la sesión, `INVITADO` sin ella. */
+  /** Nombre del HUD (recordado sin red): `—` mientras se resuelve la sesión, `INVITADO` sin ella. */
   protected readonly playerName = computed(() =>
-    this.session.loading() ? '—' : (this.user()?.name ?? 'INVITADO'),
+    this.session.loading() ? '—' : (this.session.knownUser()?.name ?? 'INVITADO'),
+  );
+  /** Aviso de puntuación perdida: solo culpa a la conexión si no hay red. */
+  protected readonly lostMessage = computed(() =>
+    this.network.online() ? 'NO SE GUARDÓ' : 'SIN CONEXIÓN · NO SE GUARDÓ',
   );
   protected readonly definition = computed(() => getGameDefinition(this.game().id)!);
   /** Puntuación mínima para guardar en este juego. */
@@ -213,29 +226,37 @@ export class GamePlayerComponent {
   }
 
   /**
-   * Fin de partida: abre el menú. Con sesión guarda la puntuación (una vez); el invitado la deja
-   * pendiente en `sessionStorage` para guardarla al iniciar sesión.
+   * Fin de partida: abre el menú. Con sesión guarda la puntuación (una vez); sin red o como
+   * invitado la deja en la cola.
    */
   protected onGameOver(score: number): void {
     this.over.set(true);
     this.finalScore.set(score);
     this.saveState.set('idle');
+    this.finished.set(null);
     if (score < this.minScore()) return; // por debajo del mínimo del juego no se guarda
-    if (this.user()) this.save();
-    else this.pendingScore.save({ gameId: this.game().id, gameTitle: this.game().title, score });
+    const { id: gameId, title: gameTitle } = this.game();
+    const ownerId = this.session.knownUser()?.id ?? null;
+    const finished = { clientId: uuidV4(), gameId, gameTitle, score, ownerId };
+    this.finished.set(finished);
+    if (this.session.user()) this.save();
+    else void this.enqueue(finished);
   }
 
-  /** Guarda (o reintenta guardar) la puntuación de la partida terminada. */
+  /** Guarda (o reintenta guardar) la puntuación de la partida terminada; sin red, la encola. */
   protected save(): void {
-    if (this.saveState() === 'saving' || this.saveState() === 'saved') return;
+    const finished = this.finished();
+    const state = this.saveState();
+    if (!finished || state === 'saving' || state === 'saved' || state === 'queued') return;
     this.saveState.set('saving');
-    this.scores
-      .submitScore(this.game().id, this.finalScore())
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => this.saveState.set('saved'),
-        error: () => this.saveState.set(this.network.online() ? 'error' : 'offline'),
-      });
+    // Sin `takeUntilDestroyed`: aunque se salga del reproductor, un fallo de red debe encolar.
+    this.scores.submitScore(finished.gameId, finished.score, finished.clientId).subscribe({
+      next: () => this.settle(finished, 'saved'),
+      error: (error: unknown) => {
+        if (isNetworkError(error)) void this.enqueue(finished);
+        else this.settle(finished, 'error');
+      },
+    });
   }
 
   /** Abre la ayuda de controles; pausa la partida si estaba en marcha. */
@@ -268,6 +289,16 @@ export class GamePlayerComponent {
   }
 
   // ========== Private methods ==========
+  private async enqueue(finished: FinishedGame): Promise<void> {
+    const stored = await this.scoreQueue.add(finished);
+    this.settle(finished, stored ? 'queued' : 'offline');
+  }
+
+  /** Ignora respuestas de una partida que ya no es la que se muestra. */
+  private settle(finished: FinishedGame, state: SaveState): void {
+    if (this.finished() === finished) this.saveState.set(state);
+  }
+
   private controlsSeen(gameId: string): boolean {
     try {
       return localStorage.getItem(controlsSeenKey(gameId)) === '1';

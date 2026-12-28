@@ -23,9 +23,9 @@ export class ScoresService {
 
   /**
    * Guarda la puntuación del jugador con sesión. El servidor pone el nombre y recorta a
-   * 1.000.000; falla con 401 sin sesión.
+   * 1.000.000; falla con 401 sin sesión. `clientId` identifica la partida: repetido no duplica.
    */
-  submitScore(gameId: string, score: number): Observable<void> {
-    return this.http.post('/api/scores', { gameId, score }).pipe(map(() => undefined));
+  submitScore(gameId: string, score: number, clientId: string): Observable<void> {
+    return this.http.post('/api/scores', { gameId, score, clientId }).pipe(map(() => undefined));
   }
 }

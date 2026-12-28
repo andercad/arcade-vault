@@ -15,9 +15,9 @@ import { catchError, forkJoin, map, of } from 'rxjs';
 import type { Game } from '@/lib/games';
 import type { ScoreRow } from '@/lib/scores';
 import { DataErrorComponent, LoadingComponent, ScoreEmptyComponent } from '@shared/components';
-import { GamesService, PendingScoreService, SessionService } from '@shared/services';
+import { GamesService, ScoreSyncService, SessionService } from '@shared/services';
 import { formatScore } from '@shared/utils';
-import { PendingScoreNoticeComponent, PodiumSlotComponent } from '@hall-of-fame/components';
+import { PodiumSlotComponent } from '@hall-of-fame/components';
 
 /** Filas del ranking de cada pestaña. */
 const TOP_LIMIT = 12;
@@ -29,9 +29,9 @@ type Rankings = Record<string, ScoreRow[] | null>;
 
 /**
  * Ruta `/salon-de-la-fama`: una pestaña por juego (patrón ARIA *tabs*), podio top 3 y tabla
- * top 12. `?juego=<id>` elige la pestaña inicial (desconocido → la primera). Muestra el aviso de la
- * puntuación pendiente del invitado y recarga el ranking cuando se guarda. Carga el catálogo
- * y un ranking por juego en paralelo; el fallo de un ranking solo afecta a su pestaña.
+ * top 12. `?juego=<id>` elige la pestaña inicial (desconocido → la primera). Recarga el ranking
+ * cuando se envían puntuaciones de la cola. Carga el catálogo y un ranking por juego en paralelo;
+ * el fallo de un ranking solo afecta a su pestaña.
  */
 @Component({
   selector: 'app-hall-of-fame-page',
@@ -39,7 +39,6 @@ type Rankings = Record<string, ScoreRow[] | null>;
     RouterLink,
     DataErrorComponent,
     LoadingComponent,
-    PendingScoreNoticeComponent,
     PodiumSlotComponent,
     ScoreEmptyComponent,
   ],
@@ -51,7 +50,7 @@ type Rankings = Record<string, ScoreRow[] | null>;
 export default class HallOfFamePageComponent {
   private readonly gamesService = inject(GamesService);
   private readonly session = inject(SessionService);
-  private readonly pendingScore = inject(PendingScoreService);
+  private readonly scoreSync = inject(ScoreSyncService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   // ========== Inputs ==========
@@ -120,9 +119,9 @@ export default class HallOfFamePageComponent {
 
   // ========== Lifecycle ==========
   constructor() {
-    // Tras canjear la puntuación del invitado (SPEC 35) el ranking debe incluirla.
+    // Tras enviar la cola (SPEC 32) el ranking debe incluir lo guardado.
     effect(() => {
-      if (this.pendingScore.result()?.status === 'saved') untracked(() => this.rankings.reload());
+      if (this.scoreSync.result()?.saved.length) untracked(() => this.rankings.reload());
     });
   }
 

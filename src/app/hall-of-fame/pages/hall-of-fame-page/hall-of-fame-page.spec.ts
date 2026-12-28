@@ -4,8 +4,8 @@ import { provideRouter } from '@angular/router';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import type { Game } from '@/lib/games';
 import type { ScoreRow } from '@/lib/scores';
-import type { PendingScoreResult } from '@shared/models';
-import { PendingScoreService, SessionService, GamesService } from '@shared/services';
+import type { QueuedScore, ScoreSyncResult } from '@shared/models';
+import { ScoreSyncService, SessionService, GamesService } from '@shared/services';
 import HallOfFamePageComponent from './hall-of-fame-page';
 
 const game = (id: string, title: string): Game => ({
@@ -39,7 +39,8 @@ describe('HallOfFamePageComponent', () => {
   let el: HTMLElement;
   const getTopScores = vi.fn();
   const user = signal<{ name: string } | null>(null);
-  const pendingResult = signal<PendingScoreResult | null>(null);
+  const syncResult = signal<ScoreSyncResult | null>(null);
+  const entry = { gameId: 'snake', gameTitle: 'SNAKE', score: 50 } as QueuedScore;
 
   async function render(fakes: Fakes = {}, juego?: string, settle = true): Promise<void> {
     getTopScores.mockImplementation(fakes.getTopScores ?? (() => of(FULL)));
@@ -47,10 +48,7 @@ describe('HallOfFamePageComponent', () => {
       providers: [
         provideRouter([]),
         { provide: SessionService, useValue: { user } },
-        {
-          provide: PendingScoreService,
-          useValue: { result: pendingResult, retry: vi.fn(), dismiss: vi.fn() },
-        },
+        { provide: ScoreSyncService, useValue: { result: syncResult } },
         {
           provide: GamesService,
           useValue: { getGames: fakes.getGames ?? (() => of(GAMES)), getTopScores },
@@ -70,7 +68,7 @@ describe('HallOfFamePageComponent', () => {
   beforeEach(() => {
     getTopScores.mockReset();
     user.set(null);
-    pendingResult.set(null);
+    syncResult.set(null);
   });
 
   const tabs = () => Array.from(el.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
@@ -91,31 +89,23 @@ describe('HallOfFamePageComponent', () => {
     expect(getTopScores).toHaveBeenCalledWith('tetris', 12);
   });
 
-  describe('puntuación pendiente del invitado', () => {
-    it('al pasar a saved recarga los rankings y muestra el aviso', async () => {
+  describe('envío de la cola', () => {
+    it('con guardadas recarga los rankings', async () => {
       await render();
       expect(getTopScores).toHaveBeenCalledTimes(3);
-      pendingResult.set({ gameId: 'snake', gameTitle: 'SNAKE', score: 50, status: 'saved' });
+      syncResult.set({ saved: [entry], failed: [], retryable: false });
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();
       expect(getTopScores).toHaveBeenCalledTimes(6);
-      expect(el.querySelector('app-pending-score-notice [role="status"]')).toBeTruthy();
     });
 
-    it('un error no recarga los rankings', async () => {
+    it('solo errores: no recarga los rankings', async () => {
       await render();
-      pendingResult.set({
-        gameId: 'snake',
-        gameTitle: 'SNAKE',
-        score: 50,
-        status: 'error',
-        retryable: true,
-      });
+      syncResult.set({ saved: [], failed: [entry], retryable: true });
       fixture.detectChanges();
       await fixture.whenStable();
       expect(getTopScores).toHaveBeenCalledTimes(3);
-      expect(el.querySelector('app-pending-score-notice [role="alert"]')).toBeTruthy();
     });
   });
 

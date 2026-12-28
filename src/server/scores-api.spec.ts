@@ -70,6 +70,13 @@ describe('createScoresRouter', () => {
       return Promise.resolve([{ username: values[1] }]);
     }
     if (sql.startsWith('insert into scores')) {
+      // Simula el índice único parcial: solo se ignora el repetido si la SQL lo pide.
+      if (
+        sql.endsWith('on conflict (client_id) where client_id is not null do nothing') &&
+        f.inserted.some((row) => row[4] === values[4])
+      ) {
+        return Promise.resolve([]);
+      }
       f.inserted.push(values);
       return f.insertError ? Promise.reject(f.insertError) : Promise.resolve([]);
     }
@@ -117,6 +124,39 @@ describe('createScoresRouter', () => {
     const res = await post({ gameId: 'snake', score: 50 });
     expect(res.status).toBe(201);
     expect(f.inserted).toEqual([['snake', 'u1', 'ANDER', 50]]);
+  });
+
+  const clientId = '3f2b8c1e-9a4d-4e7b-8c2a-1d5f6e7a8b9c';
+
+  it('con clientId válido inserta con ese identificador', async () => {
+    const res = await post({ gameId: 'snake', score: 50, clientId });
+    expect(res.status).toBe(201);
+    expect(f.inserted).toEqual([['snake', 'u1', 'ANDER', 50, clientId]]);
+  });
+
+  it('clientId repetido → 201 sin segunda fila', async () => {
+    await post({ gameId: 'snake', score: 50, clientId });
+    const res = await post({ gameId: 'snake', score: 50, clientId });
+    expect(res.status).toBe(201);
+    expect(f.inserted).toHaveLength(1);
+  });
+
+  it.each([['abc'], [''], [`${clientId}x`], [7], [null]])(
+    'clientId inválido %j → 400 y no inserta',
+    async (invalid) => {
+      const res = await post({ gameId: 'snake', score: 50, clientId: invalid });
+      expect(res.status).toBe(400);
+      expect(f.inserted).toEqual([]);
+    },
+  );
+
+  it('sin clientId, dos envíos iguales insertan dos filas', async () => {
+    await post({ gameId: 'snake', score: 50 });
+    await post({ gameId: 'snake', score: 50 });
+    expect(f.inserted).toEqual([
+      ['snake', 'u1', 'ANDER', 50],
+      ['snake', 'u1', 'ANDER', 50],
+    ]);
   });
 
   it('ignora un player_name enviado por el cliente', async () => {
