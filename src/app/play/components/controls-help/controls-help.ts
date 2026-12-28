@@ -27,7 +27,10 @@ import type { ControlsHelp } from '@/lib/game-engine';
   styleUrl: './controls-help.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   // Las teclas del diálogo no deben llegar al motor (Esc/P alternan la pausa en `window`).
-  host: { '(keydown)': '$event.stopPropagation()' },
+  host: {
+    '(keydown)': '$event.stopPropagation()',
+    '(document:fullscreenchange)': 'raise()',
+  },
 })
 export class ControlsHelpComponent {
   // ========== Inputs ==========
@@ -57,7 +60,20 @@ export class ControlsHelpComponent {
   }
 
   // ========== Private methods ==========
+  /**
+   * Entrar a pantalla completa con el diálogo ya abierto lo deja tapado (queda debajo en el _top
+   * layer_) pero sigue siendo modal y bloquea el juego: reabrirlo lo vuelve a poner encima.
+   */
+  protected raise(): void {
+    const el = this.dialog().nativeElement;
+    if (!el.open || !el.ownerDocument.fullscreenElement) return;
+    el.close();
+    el.showModal();
+  }
+
   protected onClose(): void {
+    // `close` llega diferido: si `raise()` ya lo reabrió, no es un cierre del jugador.
+    if (this.dialog().nativeElement.open) return;
     this.closed.emit();
   }
 }
