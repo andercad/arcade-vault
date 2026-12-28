@@ -8,7 +8,7 @@ import type { Game } from '@/lib/games';
 import type { SessionUser } from '@shared/models';
 import {
   NetworkStatusService,
-  PendingScoreStore,
+  ScoreQueueStore,
   ScoresService,
   SessionService,
 } from '@shared/services';
@@ -17,8 +17,9 @@ import { GameCanvasComponent } from '../game-canvas/game-canvas';
 import { GamePlayerComponent } from './game-player';
 
 const calls: string[] = [];
-const submitScore = vi.fn<(id: string, score: number) => Observable<void>>();
-const savePending = vi.fn();
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const submitScore = vi.fn<(id: string, score: number, clientId: string) => Observable<void>>();
+const enqueue = vi.fn<(entry: object) => Promise<boolean>>();
 const network = { online: signal(true) };
 const session = { user: signal<SessionUser | null>(null), loading: signal(false) };
 const coarse = signal(false);
@@ -77,7 +78,7 @@ describe('GamePlayerComponent', () => {
       this.dispatchEvent(new Event('close'));
     };
     calls.length = 0;
-    savePending.mockReset();
+    enqueue.mockReset().mockResolvedValue(true);
     submitScore.mockReset().mockReturnValue(of(undefined));
     session.user.set(null);
     session.loading.set(false);
@@ -91,7 +92,7 @@ describe('GamePlayerComponent', () => {
         provideRouter([]),
         { provide: SessionService, useValue: session },
         { provide: ScoresService, useValue: { submitScore } },
-        { provide: PendingScoreStore, useValue: { save: savePending } },
+        { provide: ScoreQueueStore, useValue: { add: enqueue } },
         { provide: NetworkStatusService, useValue: network },
         { provide: CoarsePointerService, useValue: { coarse } },
         { provide: FullscreenService, useValue: fullscreen },
@@ -338,7 +339,7 @@ describe('GamePlayerComponent', () => {
       emit({ score: 900 });
       finish(900);
       expect(submitScore).toHaveBeenCalledTimes(1);
-      expect(submitScore).toHaveBeenCalledWith('snake', 900);
+      expect(submitScore).toHaveBeenCalledWith('snake', 900, expect.stringMatching(UUID));
       const modal = el.querySelector('.modal')!;
       expect(modal.textContent).toContain('PUNTUACIÓN GUARDADA');
       expect(modal.textContent).not.toContain('INICIA SESIÓN');
@@ -366,7 +367,8 @@ describe('GamePlayerComponent', () => {
       expect(el.querySelector('[role="alert"]')?.textContent).toContain('NO SE PUDO GUARDAR');
       click('GUARDAR PUNTUACIÓN');
       expect(submitScore).toHaveBeenCalledTimes(2);
-      expect(submitScore).toHaveBeenLastCalledWith('snake', 42);
+      // el reintento es la misma partida: mismo clientId
+      expect(submitScore.mock.calls[1]).toEqual(submitScore.mock.calls[0]);
       expect(el.querySelector('[role="alert"]')).toBeNull();
       expect(el.querySelector('.modal')!.textContent).toContain('PUNTUACIÓN GUARDADA');
     });
@@ -410,8 +412,14 @@ describe('GamePlayerComponent', () => {
     it('el invitado deja la puntuación pendiente y el modal lo explica', () => {
       const { el, finish } = setup('snake');
       finish(77);
-      expect(savePending).toHaveBeenCalledTimes(1);
-      expect(savePending).toHaveBeenCalledWith({ gameId: 'snake', gameTitle: 'SNAKE', score: 77 });
+      expect(enqueue).toHaveBeenCalledTimes(1);
+      expect(enqueue).toHaveBeenCalledWith({
+        clientId: expect.stringMatching(UUID),
+        gameId: 'snake',
+        gameTitle: 'SNAKE',
+        score: 77,
+        ownerId: null,
+      });
       expect(el.querySelector('.modal')!.textContent).toContain(
         'SE GUARDARÁ AL INICIAR SESIÓN EN ESTA PESTAÑA',
       );
@@ -421,7 +429,7 @@ describe('GamePlayerComponent', () => {
       session.user.set(USER);
       const { el, finish } = setup('snake');
       finish(77);
-      expect(savePending).not.toHaveBeenCalled();
+      expect(enqueue).not.toHaveBeenCalled();
       expect(el.querySelector('.modal')!.textContent).not.toContain('SE GUARDARÁ AL INICIAR');
     });
 
@@ -430,8 +438,12 @@ describe('GamePlayerComponent', () => {
       finish(500);
       click('JUGAR DE NUEVO');
       finish(600);
-      expect(savePending).toHaveBeenCalledTimes(2);
-      expect(savePending).toHaveBeenLastCalledWith(expect.objectContaining({ score: 600 }));
+      expect(enqueue).toHaveBeenCalledTimes(2);
+      expect(enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ score: 600 }));
+      const [first, second] = enqueue.mock.calls.map(
+        (c) => (c[0] as { clientId: string }).clientId,
+      );
+      expect(second).not.toBe(first);
     });
 
     it('por debajo del mínimo: no guarda y avisa', () => {
@@ -445,7 +457,7 @@ describe('GamePlayerComponent', () => {
     it('invitado bajo el mínimo: no deja pendiente', () => {
       const { el, finish } = setup('snake');
       finish(29);
-      expect(savePending).not.toHaveBeenCalled();
+      expect(enqueue).not.toHaveBeenCalled();
       expect(el.querySelector('.modal')!.textContent).not.toContain('INICIA SESIÓN');
     });
 
@@ -456,7 +468,7 @@ describe('GamePlayerComponent', () => {
       click('JUGAR DE NUEVO');
       finish(600);
       expect(submitScore).toHaveBeenCalledTimes(2);
-      expect(submitScore).toHaveBeenLastCalledWith('snake', 600);
+      expect(submitScore).toHaveBeenLastCalledWith('snake', 600, expect.stringMatching(UUID));
     });
   });
   describe('pantalla completa', () => {

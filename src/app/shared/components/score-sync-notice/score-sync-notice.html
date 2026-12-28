@@ -1,0 +1,21 @@
+<div class="sync-notice" [class.visible]="result()" [class.failed]="failedText()">
+  <div class="messages">
+    <!-- `status` siempre presente para que el cambio se anuncie. -->
+    <div role="status">
+      @if (savedText(); as text) {
+        <p class="msg">{{ text }}</p>
+      }
+    </div>
+    @if (failedText(); as text) {
+      <p class="msg" role="alert">{{ text }}</p>
+    }
+  </div>
+  @if (result(); as r) {
+    <div class="actions">
+      @if (r.retryable) {
+        <button type="button" class="btn yellow" (click)="retry()">REINTENTAR</button>
+      }
+      <button type="button" class="btn ghost" (click)="dismiss()">CERRAR</button>
+    </div>
+  }
+</div>

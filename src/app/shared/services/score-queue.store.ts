@@ -2,6 +2,7 @@ import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { DestroyRef, Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
 import { getGameDefinition } from '@/lib/game-registry';
 import type { QueuedScore } from '@shared/models';
+import { uuidV4 } from '@shared/utils';
 
 const DB_NAME = 'arcade-vault';
 const STORE = 'score-queue';
@@ -165,7 +166,7 @@ export class ScoreQueueStore {
       // JSON roto: se descarta
     }
     if (typeof legacy === 'object' && legacy !== null) {
-      const queued = this.parse({ ...legacy, clientId: crypto.randomUUID(), ownerId: null });
+      const queued = this.parse({ ...legacy, clientId: uuidV4(), ownerId: null });
       if (queued) await this.transact(this.insert(queued));
     }
     storage?.removeItem(LEGACY_KEY);

@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { AuthService, NavigationService, PendingScoreStore } from '@shared/services';
+import { AuthService, NavigationService, ScoreQueueStore } from '@shared/services';
 import { apiErrorMessage, formatScore } from '@shared/utils';
 import { firstValueFrom } from 'rxjs';
 import { validatePassword, validateSignIn, validateSignUp } from '@/lib/auth-validation';
@@ -48,7 +48,7 @@ export class AuthFormComponent {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly navigation = inject(NavigationService);
-  private readonly pendingScoreStore = inject(PendingScoreStore);
+  private readonly scoreQueue = inject(ScoreQueueStore);
 
   // ========== Inputs ==========
   /** Error inicial (p. ej. fallo del callback OAuth). */
@@ -71,7 +71,12 @@ export class AuthFormComponent {
   protected readonly verifying = signal<{ email: string; resend: boolean } | null>(null);
 
   /** Aviso de la puntuación del invitado que se guardará al entrar (SPEC 35), o `null`. */
-  protected readonly pendingScoreNotice = signal<string | null>(this.pendingScoreText());
+  protected readonly pendingScoreNotice = signal<string | null>(null);
+
+  // ========== Lifecycle ==========
+  constructor() {
+    void this.loadPendingScoreNotice();
+  }
 
   // ========== Event handlers ==========
   protected switchTab(next: Tab): void {
@@ -157,14 +162,16 @@ export class AuthFormComponent {
   }
 
   // ========== Private ==========
-  /** Campos que incumplen las reglas, comprobados de uno en uno con relleno válido. */
-  private pendingScoreText(): string | null {
-    const pending = this.pendingScoreStore.read();
-    if (!pending) return null;
+  private async loadPendingScoreNotice(): Promise<void> {
+    const pending = (await this.scoreQueue.list()).find((e) => e.ownerId === null);
+    if (!pending) return;
     const game = pending.gameTitle.toUpperCase();
-    return `TIENES ${formatScore(pending.score)} PTS EN ${game} PENDIENTES · SE GUARDARÁN AL ENTRAR`;
+    this.pendingScoreNotice.set(
+      `TIENES ${formatScore(pending.score)} PTS EN ${game} PENDIENTES · SE GUARDARÁN AL ENTRAR`,
+    );
   }
 
+  /** Campos que incumplen las reglas, comprobados de uno en uno con relleno válido. */
   private failingFields(signIn: boolean, user: string, email: string, pass: string): Field[] {
     const failing: Field[] = [];
     if (signIn) {

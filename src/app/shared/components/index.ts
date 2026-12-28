@@ -7,4 +7,5 @@ export { NavComponent } from './nav/nav';
 export { NotFoundComponent } from './not-found/not-found';
 export { OfflineBanner } from './offline-banner/offline-banner';
 export { ScoreEmptyComponent } from './score-empty/score-empty';
+export { ScoreSyncNotice } from './score-sync-notice/score-sync-notice';
 export { UpdateNotice } from './update-notice/update-notice';

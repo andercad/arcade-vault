@@ -22,10 +22,11 @@ import type { Game } from '@/lib/games';
 import { minScoreFor } from '@/lib/min-score';
 import {
   NetworkStatusService,
-  PendingScoreStore,
+  ScoreQueueStore,
   ScoresService,
   SessionService,
 } from '@shared/services';
+import { uuidV4 } from '@shared/utils';
 import { GameCanvasComponent, type GameControl } from '../game-canvas/game-canvas';
 import { CoarsePointerService, FullscreenService, type LockOrientation } from '@play/services';
 import { ControlsHelpComponent } from '../controls-help/controls-help';
@@ -47,7 +48,7 @@ const INITIAL_SNAPSHOT: GameSnapshot = { score: 0, status: 'playing', hud: [] };
  * con un único botón PAUSA/REANUDAR y, en la pausa, un menú común a escritorio y táctil (REANUDAR,
  * opciones `live`, CONTROLES, FIN, SALIR; `P`/`Esc` los gestiona el motor), menú de fin y gestos
  * táctiles. Con sesión guarda la puntuación una vez por partida (SPEC 18/26: el servidor pone
- * el nombre); el invitado juega y su puntuación queda pendiente hasta que inicie sesión (SPEC 35).
+ * el nombre); el invitado juega y su puntuación queda en la cola hasta que inicie sesión (SPEC 32).
  * @example
  * ```html
  * <app-game-player [game]="game" />
@@ -74,7 +75,7 @@ export class GamePlayerComponent {
   // ========== State ==========
   private readonly session = inject(SessionService);
   private readonly scores = inject(ScoresService);
-  private readonly pendingScore = inject(PendingScoreStore);
+  private readonly scoreQueue = inject(ScoreQueueStore);
   private readonly network = inject(NetworkStatusService);
   protected readonly coarsePointer = inject(CoarsePointerService);
   private readonly fullscreen = inject(FullscreenService);
@@ -84,6 +85,8 @@ export class GamePlayerComponent {
   private readonly controlsHelp = viewChild<ControlsHelpComponent>('help');
   private readonly resumeButton = viewChild<ElementRef<HTMLElement>>('resume');
   private readonly playerEl = viewChild.required<ElementRef<HTMLElement>>('player');
+  /** Identifica la partida terminada: el mismo en el envío directo, el reintento y la cola. */
+  private clientId = '';
   /** La pausa la puso la ayuda (y solo entonces la reanuda al cerrarse). */
   private pausedByHelp = false;
   /**
@@ -214,15 +217,20 @@ export class GamePlayerComponent {
 
   /**
    * Fin de partida: abre el menú. Con sesión guarda la puntuación (una vez); el invitado la deja
-   * pendiente en `sessionStorage` para guardarla al iniciar sesión.
+   * en la cola para guardarla al iniciar sesión.
    */
   protected onGameOver(score: number): void {
     this.over.set(true);
     this.finalScore.set(score);
     this.saveState.set('idle');
     if (score < this.minScore()) return; // por debajo del mínimo del juego no se guarda
-    if (this.user()) this.save();
-    else this.pendingScore.save({ gameId: this.game().id, gameTitle: this.game().title, score });
+    this.clientId = uuidV4();
+    if (this.user()) {
+      this.save();
+      return;
+    }
+    const { id: gameId, title: gameTitle } = this.game();
+    void this.scoreQueue.add({ clientId: this.clientId, gameId, gameTitle, score, ownerId: null });
   }
 
   /** Guarda (o reintenta guardar) la puntuación de la partida terminada. */
@@ -230,7 +238,7 @@ export class GamePlayerComponent {
     if (this.saveState() === 'saving' || this.saveState() === 'saved') return;
     this.saveState.set('saving');
     this.scores
-      .submitScore(this.game().id, this.finalScore())
+      .submitScore(this.game().id, this.finalScore(), this.clientId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => this.saveState.set('saved'),

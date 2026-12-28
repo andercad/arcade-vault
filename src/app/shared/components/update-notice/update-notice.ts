@@ -2,10 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { AppUpdateService } from '@shared/services';
+import { isPlayerUrl } from '@shared/utils';
 import { filter, map, startWith } from 'rxjs';
-
-/** `/juegos/:id/jugar`: allí un aviso interrumpiría la partida. */
-const PLAYER_ROUTE = /^\/juegos\/[^/?#]+\/jugar(?:[/?#]|$)/;
 
 /**
  * Aviso no modal «NUEVA VERSIÓN DISPONIBLE» con botón «RECARGAR». Nunca recarga solo y se oculta en
@@ -40,7 +38,7 @@ export class UpdateNotice {
   // ========== Computed ==========
   /** Hay versión nueva y no se está jugando. */
   protected readonly visible = computed(
-    () => this.update.updateReady() && !PLAYER_ROUTE.test(this.url()),
+    () => this.update.updateReady() && !isPlayerUrl(this.url()),
   );
 
   // ========== Public methods ==========

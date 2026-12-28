@@ -24,6 +24,7 @@ describe('App', () => {
     expect(el.querySelector('app-nav nav.av-nav .logo-text')?.textContent).toContain('VAULT');
     expect(el.querySelector('app-offline-banner[role="status"]')).toBeTruthy();
     expect(el.querySelector('app-update-notice[role="status"]')).toBeTruthy();
+    expect(el.querySelector('app-score-sync-notice')).toBeTruthy();
     expect(el.querySelector('main.av-main')).toBeTruthy();
     expect(el.querySelector('footer')?.textContent).toContain('ARCADE VAULT');
   });
