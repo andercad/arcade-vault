@@ -1,6 +1,6 @@
 # SPEC 32 — Cola de puntuaciones offline
 
-> **Estado:** 🟢 Aprobado
+> **Estado:** ✅ Implementado
 >
 > **Depende de:** SPEC 22 (datos a Neon), SPEC 23 (Neon Auth), SPEC 31 (PWA offline), SPEC 35 (puntuación del invitado)
 >
@@ -144,12 +144,12 @@ Decisión de `game-player` al terminar la partida:
 
 ## Accesibilidad (WCAG-2.2-AA)
 
-- [ ] `score-sync-notice`: `role="status"` (guardadas) y `role="alert"` (error); no roba el foco.
-- [ ] "REINTENTAR" y "CERRAR": `<button>` nativo, alcanzables con Tab, foco visible, objetivo ≥24×24 px.
-- [ ] "VER DETALLE": `<details>`/`<summary>` nativos fuera de `role="status"`, Tab + Enter/Espacio, foco visible, objetivo ≥24 px; lista con scroll enfocable y con nombre.
-- [ ] Contador de la banda dentro del mismo `role="status"`; contraste ≥4.5:1 (sin `--ink-faint`).
-- [ ] Texto `queued` del modal con `role="status"`.
-- [ ] axe sin incidencias nuevas respecto a la deuda aceptada de la SPEC 25.
+- [x] `score-sync-notice`: `role="status"` (guardadas) y `role="alert"` (error); no roba el foco.
+- [x] "REINTENTAR" y "CERRAR": `<button>` nativo, alcanzables con Tab, foco visible, objetivo ≥24×24 px.
+- [x] "VER DETALLE": `<details>`/`<summary>` nativos fuera de `role="status"`, Tab + Enter/Espacio, foco visible, objetivo ≥24 px; lista con scroll enfocable y con nombre.
+- [x] Contador de la banda dentro del mismo `role="status"`; contraste ≥4.5:1 (sin `--ink-faint`).
+- [x] Texto `queued` del modal con `role="status"`.
+- [x] axe sin incidencias nuevas respecto a la deuda aceptada de la SPEC 25.
 
 ## Plan de tests
 
@@ -228,21 +228,21 @@ Un commit por paso (`32-cola-puntuaciones-offline: Paso N`).
 
 ## Criterios de aceptación
 
-- [ ] `scores.client_id` existe en `develop` con índice único parcial; `0005` consta en el runbook.
-- [ ] `POST /api/scores` con `clientId` repetido → 201 y una sola fila; sin `clientId` funciona como hoy.
-- [ ] Con sesión y sin red, la partida terminada queda en IndexedDB con `ownerId` y se envía sola al volver la red, una sola vez.
-- [ ] La cola sobrevive a cerrar la pestaña y se envía al reabrir con red y sesión.
-- [ ] Offline, un usuario conocido ve su nombre en el HUD, no "INVITADO".
-- [ ] Logout o cuenta borrada borran `av_last_user`.
-- [ ] Las entradas de otro usuario no se envían con la sesión actual; las del invitado sí.
-- [ ] Máx. 20 entradas; caducadas (>7 días) descartadas; invitado solo la última.
-- [ ] Flujo SPEC 35 intacto: invitado → login (contraseña, código, OAuth) → Salón de la fama con aviso y puntuación guardada.
-- [ ] Una `av_pending_score` existente se migra a la cola; ningún código nuevo escribe esa clave.
-- [ ] Banda "SIN CONEXIÓN · N PUNTUACIONES PENDIENTES" con cola; sin cola, el texto actual.
-- [ ] Aviso global tras el envío, nunca dentro del reproductor; error con "REINTENTAR".
-- [ ] IndexedDB no disponible → "NO SE GUARDÓ" (con "SIN CONEXIÓN ·" sin red) sin romper el juego.
-- [ ] Criterios de accesibilidad de la sección anterior cumplidos.
-- [ ] `ng build && ng test --watch=false && ng lint` OK (`verify`).
+- [x] `scores.client_id` existe en `develop` con índice único parcial; `0005` consta en el runbook.
+- [x] `POST /api/scores` con `clientId` repetido → 201 y una sola fila; sin `clientId` funciona como hoy.
+- [x] Con sesión y sin red, la partida terminada queda en IndexedDB con `ownerId` y se envía sola al volver la red, una sola vez.
+- [x] La cola sobrevive a cerrar la pestaña y se envía al reabrir con red y sesión.
+- [x] Offline, un usuario conocido ve su nombre en el HUD, no "INVITADO".
+- [x] Logout o cuenta borrada borran `av_last_user`.
+- [x] Las entradas de otro usuario no se envían con la sesión actual; las del invitado sí.
+- [x] Máx. 20 entradas; caducadas (>7 días) descartadas; invitado solo la última.
+- [x] Flujo SPEC 35 intacto: invitado → login (contraseña, código, OAuth) → Salón de la fama con aviso y puntuación guardada.
+- [x] Una `av_pending_score` existente se migra a la cola; ningún código nuevo escribe esa clave.
+- [x] Banda "SIN CONEXIÓN · N PUNTUACIONES PENDIENTES" con cola; sin cola, el texto actual.
+- [x] Aviso global tras el envío, nunca dentro del reproductor; error con "REINTENTAR".
+- [x] IndexedDB no disponible → "NO SE GUARDÓ" (con "SIN CONEXIÓN ·" sin red) sin romper el juego.
+- [x] Criterios de accesibilidad de la sección anterior cumplidos.
+- [x] `ng build && ng test --watch=false && ng lint` OK (`verify`).
 
 ## Decisiones
 
