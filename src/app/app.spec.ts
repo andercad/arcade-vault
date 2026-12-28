@@ -26,6 +26,7 @@ describe('App', () => {
     expect(el.querySelector('app-update-notice[role="status"]')).toBeTruthy();
     expect(el.querySelector('app-score-sync-notice')).toBeTruthy();
     expect(el.querySelector('app-install-notice[role="status"]')).toBeTruthy();
+    expect(el.querySelector('footer app-install-button')).toBeTruthy();
     expect(el.querySelector('main.av-main')).toBeTruthy();
     expect(el.querySelector('footer')?.textContent).toContain('ARCADE VAULT');
   });

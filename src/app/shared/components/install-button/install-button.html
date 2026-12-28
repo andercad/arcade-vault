@@ -1,0 +1,16 @@
+@if (mode(); as current) {
+  <button
+    type="button"
+    class="btn"
+    [attr.aria-expanded]="current === 'ios' ? expanded() : null"
+    [attr.aria-controls]="current === 'ios' ? helpId : null"
+    (click)="activate()"
+  >
+    Instalar app
+  </button>
+  @if (current === 'ios') {
+    <p class="pixel help" [id]="helpId" [hidden]="!expanded()">
+      PULSA COMPARTIR Y LUEGO «AÑADIR A PANTALLA DE INICIO»
+    </p>
+  }
+}

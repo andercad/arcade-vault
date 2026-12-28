@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import {
+  InstallButton,
   InstallNotice,
   NavComponent,
   OfflineBanner,
@@ -17,6 +18,7 @@ import {
     UpdateNotice,
     ScoreSyncNotice,
     InstallNotice,
+    InstallButton,
   ],
   selector: 'app-root',
   templateUrl: './app.html',
