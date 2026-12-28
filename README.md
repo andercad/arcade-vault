@@ -21,7 +21,7 @@ Skill propia `/spec-impl-game` (`.claude/skills/spec-impl-game/`): implementa la
 
 ## Juegos y rutas
 
-App Angular 22 (SSR, standalone, signals, zoneless) en la raíz del repo, con un BFF Express (`src/server/`), Neon (datos) y Neon Auth (identidad). Desde la SPEC 29 es la única app: la migración Next → Angular (SPEC 24-29) terminó y Next solo queda en el historial de git (la URL antigua redirige con 308).
+App Angular 22 (SSR, standalone, signals, zoneless) en la raíz del repo, con un BFF Express (`src/server/`), Neon (datos) y Neon Auth (identidad). Los formularios usan Signal Forms (`@angular/forms/signals`), con error por campo al salir o al enviar (SPEC 30). Desde la SPEC 29 es la única app: la migración Next → Angular (SPEC 24-29) terminó y Next solo queda en el historial de git (la URL antigua redirige con 308).
 
 PWA instalable y offline (SPEC 31, `@angular/service-worker`; solo en el build, no en `npm start`): manifest + iconos en `public/`, shell `offline.html` (el `postbuild` renombra `index.csr.html` y regenera `ngsw.json`), navegación `freshness` (SSR con red), caché de datos públicos (`/api/games**`, `/api/scores/recent`, `/api/scores/top-today`), cola de puntuaciones en IndexedDB que se envía al volver la red (SPEC 32), banda "SIN CONEXIÓN" y aviso "NUEVA VERSIÓN DISPONIBLE" con "RECARGAR". Instalación (SPEC 39): tras la primera partida terminada, aviso "INSTALAR"/"AHORA NO" (vuelve a los 30 días, máximo 3 rechazos) y opción fija "Instalar app" en el menú móvil y el pie; en iOS y en Firefox (Android, Windows 143+) muestra instrucciones. Iconos: `node docs/scripts/generate-icons.mjs`.
 
@@ -47,7 +47,7 @@ Producción: un proyecto de Vercel (preset Other, _Root Directory_ `.`, `vercel.
 
 ## Código compartido
 
-Cachés de canvas `src/lib/canvas-cache.ts` (capa estática y sprites con glow, SPEC 14). Contrato de motores `src/lib/game-engine.ts`, registro `src/lib/game-registry.ts`, reproductor `src/app/play/components/game-player` / `game-canvas` (HUD con un único botón PAUSA/REANUDAR; el overlay de pausa lleva REANUDAR, las opciones `live`, p. ej. skin, CONTROLES, FIN y SALIR, SPEC 38), gestos táctiles `touch-surface` (SPEC 33; configurados por `touchGestures` en el registro; emiten teclas virtuales, solo con `pointer: coarse`) y ayuda `controls-help` (`controlsHelp`), pantalla completa `play/services/fullscreen` y `orientation` del registro (SPEC 34 y 38), UI de scores (`leaderboard`, `hall-of-fame`), acceso a datos `src/lib/games.ts`/`scores.ts` y servicios de `src/app/shared/services/` (incl. `score-queue.store`/`score-sync.service`/`last-user.store`, SPEC 32). Reutilizar antes de crear código nuevo.
+Cachés de canvas `src/lib/canvas-cache.ts` (capa estática y sprites con glow, SPEC 14). Contrato de motores `src/lib/game-engine.ts`, registro `src/lib/game-registry.ts`, reproductor `src/app/play/components/game-player` / `game-canvas` (HUD con un único botón PAUSA/REANUDAR; el overlay de pausa lleva REANUDAR, las opciones `live`, p. ej. skin, CONTROLES, FIN y SALIR, SPEC 38), gestos táctiles `touch-surface` (SPEC 33; configurados por `touchGestures` en el registro; emiten teclas virtuales, solo con `pointer: coarse`) y ayuda `controls-help` (`controlsHelp`), pantalla completa `play/services/fullscreen` y `orientation` del registro (SPEC 34 y 38), UI de scores (`leaderboard`, `hall-of-fame`), acceso a datos `src/lib/games.ts`/`scores.ts` y servicios de `src/app/shared/services/` (incl. `score-queue.store`/`score-sync.service`/`last-user.store`, SPEC 32), util de formularios `src/app/shared/utils/signal-forms.ts` y clase `.field-error` (SPEC 30). Reutilizar antes de crear código nuevo.
 
 ## Tooling de Claude
 
@@ -122,6 +122,7 @@ Las specs 01-21 y `game-jam/frogger` son históricas: describen la app Next, ret
 | `27-angular-staging-vercel.md`                 | Angular en Vercel como staging público (`noindex`, Supabase dev): `vercel.json`, runbook, `PERF_BYPASS` y auditorías contra la URL |
 | `28-angular-cambio-produccion.md`              | Angular pasa a producción (Supabase prod, sin `noindex`), la URL de Next redirige (307) en `docs/references/deploy/prod-runbook.md` |
 | `29-angular-retirada-de-next.md`                | Retira Next y React, Angular y `lib/` a la raíz (`src/`), Prettier unificado, tooling y docs sin Next, URL antigua con 308                |
+| `30-signal-forms.md`                           | Los 8 formularios y `auth-code-field` a Signal Forms, con error por campo al salir y al enviar                                           |
 | `31-pwa-instalable-offline.md`                 | PWA: manifest e iconos, service worker (`ngsw`), shell offline, caché de datos públicos, banda sin conexión y aviso de versión nueva     |
 | `32-cola-puntuaciones-offline.md`              | Cola de puntuaciones en IndexedDB (invitado y sin red), envío único con `clientId` (migración `0005`) y aviso global                       |
 | `33-controles-por-gestos.md`                   | Gestos táctiles por juego (`touchGestures`) en vez del mando MK-II y ayuda de controles (`controlsHelp`) |

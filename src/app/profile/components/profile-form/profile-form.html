@@ -1,23 +1,36 @@
-<form novalidate (submit)="submit($event)">
+<form novalidate (submit)="onSubmit($event)">
   @if (error(); as message) {
     <div id="username-error" class="terminal-error" role="alert">{{ message }}</div>
   } @else if (saved()) {
     <div class="terminal-notice" role="status">Usuario actualizado.</div>
   }
+  @let usernameField = profileForm.username();
+  @let usernameError = usernameField.touched() && usernameField.invalid();
   <div class="field">
     <label for="profile-username">Usuario</label>
     <input
       id="profile-username"
-      maxlength="10"
       autocomplete="username"
-      [value]="value()"
-      [disabled]="pending()"
-      [attr.aria-invalid]="error() ? true : null"
-      [attr.aria-describedby]="error() ? 'username-error' : null"
-      (input)="onInput($event)"
+      [formField]="profileForm.username"
+      [attr.aria-invalid]="usernameError || !!error()"
+      [attr.aria-describedby]="
+        usernameError ? 'profile-username-error' : error() ? 'username-error' : null
+      "
+      (input)="saved.set(false)"
     />
+    @if (usernameError) {
+      <p class="field-error" id="profile-username-error">
+        {{ usernameField.errors()[0]?.message }}
+      </p>
+    }
   </div>
-  <button class="btn lg submit-btn" type="submit" [disabled]="pending() || !changed()">
+  <!-- `preventDefault` en mousedown: el `blur` pintaría el error y movería el botón bajo el puntero. -->
+  <button
+    class="btn lg submit-btn"
+    type="submit"
+    [disabled]="pending() || !changed()"
+    (mousedown)="$event.preventDefault()"
+  >
     {{ pending() ? 'GUARDANDO…' : 'GUARDAR USUARIO' }}
   </button>
 </form>

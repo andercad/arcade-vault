@@ -4,5 +4,6 @@ export { formatScore } from './format';
 export { installInstructions } from './install-instructions';
 export { isNetworkError } from './network-error';
 export { isPlayerUrl } from './player-route';
+export { focusFirstInvalid, rule, serverError } from './signal-forms';
 export { isStandalone } from './standalone';
 export { uuidV4 } from './uuid';

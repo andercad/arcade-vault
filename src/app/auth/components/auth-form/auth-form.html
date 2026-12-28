@@ -1,5 +1,5 @@
 @if (forgot()) {
-  <app-forgot-password (back)="forgot.set(false)" />
+  <app-forgot-password (back)="closeForgot()" />
 } @else if (verifying(); as pending) {
   <app-verify-email
     [email]="pending.email"
@@ -21,6 +21,7 @@
           [class.on]="tab() === 'in'"
           [attr.aria-pressed]="tab() === 'in'"
           (click)="switchTab('in')"
+          (mousedown)="$event.preventDefault()"
         >
           INICIAR SESIÓN
         </button>
@@ -29,6 +30,7 @@
           [class.on]="tab() === 'up'"
           [attr.aria-pressed]="tab() === 'up'"
           (click)="switchTab('up')"
+          (mousedown)="$event.preventDefault()"
         >
           CREAR CUENTA
         </button>
@@ -41,26 +43,31 @@
         }
       </div>
 
-      <form novalidate (submit)="submit($event)">
+      <form novalidate (submit)="onSubmit($event)">
         @if (error(); as message) {
           <div id="auth-error" class="terminal-error" role="alert">{{ message }}</div>
         } @else if (notice(); as message) {
           <div class="terminal-notice" role="status">{{ message }}</div>
         }
+        @let userField = authForm.user();
+        @let userError = userField.touched() && userField.invalid();
         <div class="field">
           <label for="auth-user">{{ tab() === 'in' ? 'Usuario o correo' : 'Usuario' }}</label>
           <input
             id="auth-user"
             autocomplete="username"
             [placeholder]="tab() === 'in' ? 'px_kai o jugador@vault.gg' : 'px_kai'"
-            [attr.maxlength]="tab() === 'in' ? 254 : 10"
-            [value]="user()"
-            [attr.aria-invalid]="isInvalid('user')"
-            [attr.aria-describedby]="isInvalid('user') ? 'auth-error' : null"
-            (input)="update('user', $event)"
+            [formField]="authForm.user"
+            [attr.aria-invalid]="userError"
+            [attr.aria-describedby]="userError ? 'auth-user-error' : null"
           />
+          @if (userError) {
+            <p class="field-error" id="auth-user-error">{{ userField.errors()[0]?.message }}</p>
+          }
         </div>
         @if (tab() === 'up') {
+          @let emailField = authForm.email();
+          @let emailError = emailField.touched() && emailField.invalid();
           <div class="field slide-in">
             <label for="auth-email">Correo electrónico</label>
             <input
@@ -68,13 +75,17 @@
               type="email"
               placeholder="jugador@vault.gg"
               autocomplete="email"
-              [value]="email()"
-              [attr.aria-invalid]="isInvalid('email')"
-              [attr.aria-describedby]="isInvalid('email') ? 'auth-error' : null"
-              (input)="update('email', $event)"
+              [formField]="authForm.email"
+              [attr.aria-invalid]="emailError"
+              [attr.aria-describedby]="emailError ? 'auth-email-error' : null"
             />
+            @if (emailError) {
+              <p class="field-error" id="auth-email-error">{{ emailField.errors()[0]?.message }}</p>
+            }
           </div>
         }
+        @let passField = authForm.pass();
+        @let passError = passField.touched() && passField.invalid();
         <div class="field">
           <label for="auth-pass">Contraseña</label>
           <input
@@ -82,34 +93,63 @@
             type="password"
             placeholder="••••••••"
             [attr.autocomplete]="tab() === 'in' ? 'current-password' : 'new-password'"
-            [value]="pass()"
-            [attr.aria-invalid]="isInvalid('pass')"
-            [attr.aria-describedby]="isInvalid('pass') ? 'auth-error' : null"
-            (input)="update('pass', $event)"
+            [formField]="authForm.pass"
+            [attr.aria-invalid]="passError"
+            [attr.aria-describedby]="passError ? 'auth-pass-error' : null"
           />
+          @if (passError) {
+            <p class="field-error" id="auth-pass-error">{{ passField.errors()[0]?.message }}</p>
+          }
         </div>
 
+        <!-- `preventDefault` en mousedown (aquí y en el resto de botones): el `blur` pintaría
+             el error y movería el botón bajo el puntero. -->
         @if (tab() === 'in') {
-          <button type="button" class="btn ghost forgot-btn" (click)="openForgot()">
+          <button
+            type="button"
+            class="btn ghost forgot-btn"
+            (click)="openForgot()"
+            (mousedown)="$event.preventDefault()"
+          >
             ¿OLVIDASTE TU CONTRASEÑA?
           </button>
         }
 
-        <button class="btn lg submit-btn" type="submit" [disabled]="pending()">
+        <button
+          class="btn lg submit-btn"
+          type="submit"
+          [disabled]="pending()"
+          (mousedown)="$event.preventDefault()"
+        >
           {{ tab() === 'in' ? 'ENTRAR AL VAULT' : 'CREAR CUENTA' }}
         </button>
       </form>
 
-      <button type="button" class="btn ghost guest-btn" (click)="guest()">
+      <button
+        type="button"
+        class="btn ghost guest-btn"
+        (click)="guest()"
+        (mousedown)="$event.preventDefault()"
+      >
         JUGAR COMO INVITADO
       </button>
 
       <div class="auth-divider">O CONTINÚA CON</div>
       <div class="social">
-        <button class="btn ghost" type="button" (click)="oauth('google')">
+        <button
+          class="btn ghost"
+          type="button"
+          (click)="oauth('google')"
+          (mousedown)="$event.preventDefault()"
+        >
           <span aria-hidden="true">◆</span> GOOGLE
         </button>
-        <button class="btn ghost" type="button" (click)="oauth('github')">
+        <button
+          class="btn ghost"
+          type="button"
+          (click)="oauth('github')"
+          (mousedown)="$event.preventDefault()"
+        >
           <span aria-hidden="true">▣</span> GITHUB
         </button>
       </div>

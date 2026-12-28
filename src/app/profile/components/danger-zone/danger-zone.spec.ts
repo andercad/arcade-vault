@@ -35,12 +35,19 @@ describe('DangerZoneComponent', () => {
   const type = (value: string) => {
     input().value = value;
     input().dispatchEvent(new Event('input'));
+    fixture.detectChanges();
   };
   const submit = async () => {
     dialog()!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
     fixture.detectChanges();
   };
+  const blur = (id: string) => {
+    el.querySelector(`#${id}`)!.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+  };
+  const errorText = (id: string) => el.querySelector(`#${id}-error`)?.textContent?.trim();
   const key = (k: string, init: KeyboardEventInit = {}) => {
     const event = new KeyboardEvent('keydown', {
       key: k,
@@ -117,21 +124,48 @@ describe('DangerZoneComponent', () => {
     el.remove();
   });
 
-  it('confirmación que no coincide: error al pulsar ELIMINAR, sin petición', async () => {
+  it('confirmación que no coincide: error bajo el campo, foco dentro del modal, sin petición', async () => {
+    document.body.append(el);
+    await open();
+    type('otro');
+    expect(el.querySelector('.field-error')).toBeNull();
+    el.querySelector<HTMLButtonElement>('[type="submit"]')!.focus();
+    await submit();
+    expect(errorText('delete-confirm')).toBe('El usuario no coincide.');
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    expect(input().getAttribute('aria-invalid')).toBe('true');
+    expect(input().getAttribute('aria-describedby')).toBe('delete-confirm-error');
+    expect(document.activeElement).toBe(input());
+    expect(deleteAccount).not.toHaveBeenCalled();
+    expect(deleted).not.toHaveBeenCalled();
+    el.remove();
+  });
+
+  it('confirmación vacía también da error, también al salir del campo', async () => {
+    await open();
+    blur('delete-confirm');
+    expect(errorText('delete-confirm')).toBe('El usuario no coincide.');
+    await submit();
+    expect(deleteAccount).not.toHaveBeenCalled();
+  });
+
+  it('reabrir el modal limpia texto y error', async () => {
     await open();
     type('otro');
     await submit();
-    expect(el.querySelector('[role="alert"]')?.textContent).toContain('El usuario no coincide.');
-    expect(input().getAttribute('aria-invalid')).toBe('true');
-    expect(deleteAccount).not.toHaveBeenCalled();
-    expect(deleted).not.toHaveBeenCalled();
+    key('Escape');
+    await open();
+    expect(input().value).toBe('');
+    expect(el.querySelector('.field-error')).toBeNull();
   });
 
-  it('confirmación vacía también da error', async () => {
+  it('tras borrar sigue deshabilitado y no repite la petición', async () => {
     await open();
+    type('ANA');
     await submit();
-    expect(el.querySelector('[role="alert"]')).toBeTruthy();
-    expect(deleteAccount).not.toHaveBeenCalled();
+    await submit();
+    expect(deleteAccount).toHaveBeenCalledOnce();
+    expect(input().disabled).toBe(true);
   });
 
   it('con el usuario correcto (sin importar mayúsculas) borra y emite deleted', async () => {

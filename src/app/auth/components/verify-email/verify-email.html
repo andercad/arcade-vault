@@ -9,7 +9,7 @@
       activar tu cuenta y entrar al Vault.
     </p>
 
-    <form novalidate (submit)="submit($event)">
+    <form novalidate (submit)="onSubmit($event)">
       @if (error(); as message) {
         <div id="verify-error" class="terminal-error" role="alert">{{ message }}</div>
       }
@@ -18,23 +18,38 @@
           <div class="terminal-notice">{{ message }}</div>
         }
       </div>
+      @let codeField = verifyForm.code();
+      @let codeError = codeField.touched() && codeField.invalid();
       <app-auth-code-field
         inputId="verify-code"
-        [(value)]="code"
+        [formField]="verifyForm.code"
         [autofocus]="true"
-        [invalid]="invalid()"
-        [describedBy]="error() ? 'verify-error' : null"
-        [disabled]="pending()"
+        [describedBy]="codeError ? 'verify-code-error' : error() ? 'verify-error' : null"
         [resendable]="true"
         [resending]="resending()"
         (resend)="resend()"
-      />
-      <button class="btn lg submit-btn" type="submit" [disabled]="pending()">
+      >
+        @if (codeError) {
+          <p class="field-error" id="verify-code-error">{{ codeField.errors()[0]?.message }}</p>
+        }
+      </app-auth-code-field>
+      <!-- `preventDefault` en mousedown: el `blur` pintaría el error y movería los botones. -->
+      <button
+        class="btn lg submit-btn"
+        type="submit"
+        [disabled]="pending()"
+        (mousedown)="$event.preventDefault()"
+      >
         {{ pending() ? 'CONFIRMANDO…' : 'CONFIRMAR' }}
       </button>
     </form>
 
-    <button type="button" class="btn ghost sent-back" (click)="back.emit()">
+    <button
+      type="button"
+      class="btn ghost sent-back"
+      (click)="back.emit()"
+      (mousedown)="$event.preventDefault()"
+    >
       VOLVER A INICIAR SESIÓN
     </button>
   </div>
