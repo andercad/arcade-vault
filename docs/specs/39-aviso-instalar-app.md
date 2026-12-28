@@ -1,6 +1,6 @@
 # SPEC 39 — Aviso para instalar la app
 
-> **Estado:** 🟢 Aprobado
+> **Estado:** ✅ Implementado
 >
 > **Depende de:** SPEC 31 (PWA instalable y offline), SPEC 32 (cola de puntuaciones offline)
 >
@@ -109,13 +109,13 @@ Reglas de instalación:
 
 ## Accesibilidad (WCAG-2.2-AA)
 
-- [ ] El aviso usa una región `role="status"` siempre presente y no roba el foco.
-- [ ] "INSTALAR", "AHORA NO" e "Instalar app" son `<button>` nativos, alcanzables con Tab y con foco visible.
-- [ ] Objetivo táctil ≥24×24 px.
-- [ ] Contraste ≥4.5:1, sin `--ink-faint`.
-- [ ] La opción fija expone `aria-expanded` cuando despliega las instrucciones (iOS y Firefox).
-- [ ] En el menú móvil cerrado, la opción fija no es alcanzable (`inert`, como el resto del panel).
-- [ ] axe sin incidencias nuevas respecto a la deuda aceptada de la SPEC 25.
+- [x] El aviso usa una región `role="status"` siempre presente y no roba el foco.
+- [x] "INSTALAR", "AHORA NO" e "Instalar app" son `<button>` nativos, alcanzables con Tab y con foco visible.
+- [x] Objetivo táctil ≥24×24 px.
+- [x] Contraste ≥4.5:1, sin `--ink-faint`.
+- [x] La opción fija expone `aria-expanded` cuando despliega las instrucciones (iOS y Firefox).
+- [x] En el menú móvil cerrado, la opción fija no es alcanzable (`inert`, como el resto del panel).
+- [x] axe sin incidencias nuevas respecto a la deuda aceptada de la SPEC 25.
 
 ## Plan de tests
 
@@ -187,19 +187,19 @@ Un commit por paso (`39-aviso-instalar-app: Paso N`).
 
 ## Criterios de aceptación
 
-- [ ] Sin ninguna partida terminada no aparece el aviso.
-- [ ] Tras terminar una partida y salir del reproductor, aparece el aviso donde se puede instalar.
-- [ ] El aviso nunca aparece dentro del reproductor.
-- [ ] Tras un rechazo no vuelve a salir antes de 30 días.
-- [ ] Tras 3 rechazos no vuelve a salir.
-- [ ] "INSTALAR" abre el diálogo nativo del navegador.
-- [ ] En iPhone y iPad se muestran las instrucciones y no hay botón "INSTALAR".
-- [ ] En Firefox para Android y Windows se muestran sus instrucciones y no hay botón "INSTALAR".
-- [ ] En la app instalada no hay aviso ni opción fija.
-- [ ] "Instalar app" está en el menú móvil y en el pie cuando se puede instalar, aunque el aviso se haya rechazado.
-- [ ] El aviso no se apila con la banda sin conexión, el de versión nueva ni el de puntuaciones.
-- [ ] Criterios de accesibilidad de la sección anterior cumplidos.
-- [ ] `ng build && ng test --watch=false && ng lint` sin errores (`verify`).
+- [x] Sin ninguna partida terminada no aparece el aviso.
+- [x] Tras terminar una partida y salir del reproductor, aparece el aviso donde se puede instalar.
+- [x] El aviso nunca aparece dentro del reproductor.
+- [x] Tras un rechazo no vuelve a salir antes de 30 días.
+- [x] Tras 3 rechazos no vuelve a salir.
+- [x] "INSTALAR" abre el diálogo nativo del navegador.
+- [x] En iPhone y iPad se muestran las instrucciones y no hay botón "INSTALAR".
+- [x] En Firefox para Android y Windows se muestran sus instrucciones y no hay botón "INSTALAR".
+- [x] En la app instalada no hay aviso ni opción fija.
+- [x] "Instalar app" está en el menú móvil y en el pie cuando se puede instalar, aunque el aviso se haya rechazado.
+- [x] El aviso no se apila con la banda sin conexión, el de versión nueva ni el de puntuaciones.
+- [x] Criterios de accesibilidad de la sección anterior cumplidos.
+- [x] `ng build && ng test --watch=false && ng lint` sin errores (`verify`).
 
 ## Decisiones
 
