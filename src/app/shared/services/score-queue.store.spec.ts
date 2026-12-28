@@ -119,6 +119,8 @@ describe('ScoreQueueStore', () => {
   });
 
   afterEach(() => {
+    // Sin aislamiento entre ficheros: una clave antigua sobrante haría fallar a otros specs.
+    sessionStorage.clear();
     vi.useRealTimers();
     vi.restoreAllMocks();
     Reflect.deleteProperty(document.defaultView!, 'indexedDB');
