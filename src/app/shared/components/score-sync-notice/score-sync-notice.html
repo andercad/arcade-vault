@@ -6,6 +6,18 @@
         <p class="msg">{{ text }}</p>
       }
     </div>
+    <!-- Fuera de `status`: se anuncia solo el recuento, no cada fila. -->
+    @if (savedDetails().length) {
+      <details>
+        <summary>VER DETALLE</summary>
+        <!-- Enfocable para poder desplazar la lista con el teclado. -->
+        <ul class="details-list" tabindex="0" aria-label="Puntuaciones guardadas">
+          @for (item of savedDetails(); track item.id) {
+            <li>{{ item.text }}</li>
+          }
+        </ul>
+      </details>
+    }
     @if (failedText(); as text) {
       <p class="msg" role="alert">{{ text }}</p>
     }

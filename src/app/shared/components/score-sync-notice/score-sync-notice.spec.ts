@@ -32,7 +32,7 @@ describe('ScoreSyncNotice', () => {
   const entry = { gameId: 'asteroids', gameTitle: 'Asteroids', score: 12340 } as QueuedScore;
   const points = (12340).toLocaleString('es-ES');
   const ok = (n: number): ScoreSyncResult => ({
-    saved: Array<QueuedScore>(n).fill(entry),
+    saved: Array.from({ length: n }, (_, i) => ({ ...entry, clientId: `id-${i}` })),
     failed: [],
     retryable: false,
   });
@@ -70,6 +70,46 @@ describe('ScoreSyncNotice', () => {
   it('varias guardadas: recuento', () => {
     result.set(ok(2));
     expect(status(render().el)).toBe('▸ 2 PUNTUACIONES GUARDADAS');
+  });
+
+  it('una guardada: sin desplegable', () => {
+    result.set(ok(1));
+    expect(render().el.querySelector('details')).toBeNull();
+  });
+
+  it('varias guardadas: desplegable cerrado con una línea por puntuación, en orden de envío', () => {
+    result.set({
+      saved: [
+        { ...entry, clientId: 'a' },
+        { ...entry, clientId: 'b', gameTitle: 'Snake', score: 90 },
+      ],
+      failed: [],
+      retryable: false,
+    });
+    const { el } = render();
+    const details = el.querySelector('details')!;
+    expect(details.open).toBe(false);
+    expect(details.querySelector('summary')!.textContent?.trim()).toBe('VER DETALLE');
+    expect([...details.querySelectorAll('li')].map((li) => li.textContent?.trim())).toEqual([
+      `${points} PTS EN ASTEROIDS`,
+      '90 PTS EN SNAKE',
+    ]);
+  });
+
+  it('el detalle queda fuera de role=status y la lista es enfocable y con nombre', () => {
+    result.set(ok(20));
+    const { el } = render();
+    expect(el.querySelector('[role="status"] details')).toBeNull();
+    expect(status(el)).toBe('▸ 20 PUNTUACIONES GUARDADAS');
+    const list = el.querySelector('ul')!;
+    expect(list.tabIndex).toBe(0);
+    expect(list.getAttribute('aria-label')).toBe('Puntuaciones guardadas');
+    expect(list.querySelectorAll('li')).toHaveLength(20);
+  });
+
+  it('solo errores: sin desplegable', () => {
+    result.set(ko(3));
+    expect(render().el.querySelector('details')).toBeNull();
   });
 
   it('error con reintento: role=alert y REINTENTAR llama a retry()', () => {

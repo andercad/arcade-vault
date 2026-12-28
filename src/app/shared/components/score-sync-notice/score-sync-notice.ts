@@ -13,8 +13,9 @@ function describeScore({ score, gameTitle }: QueuedScore): string {
 
 /**
  * Aviso no modal del envío de la cola (SPEC 32): guardadas (`role="status"`) y errores
- * (`role="alert"`) con «REINTENTAR» si puede funcionar, y «CERRAR». No roba el foco y se oculta en
- * el reproductor (aparece al salir).
+ * (`role="alert"`) con «REINTENTAR» si puede funcionar, y «CERRAR». Con 2 o más guardadas, «VER
+ * DETALLE» despliega juego y puntos de cada una. No roba el foco y se oculta en el reproductor
+ * (aparece al salir).
  * @example
  * ```html
  * <app-score-sync-notice />
@@ -50,6 +51,12 @@ export class ScoreSyncNotice {
     return saved.length === 1
       ? `▸ ${describeScore(saved[0])} GUARDADOS`
       : `▸ ${saved.length} PUNTUACIONES GUARDADAS`;
+  });
+  /** Una línea por guardada, en orden de envío; vacío con menos de 2 (el recuento ya la describe). */
+  protected readonly savedDetails = computed(() => {
+    const saved = this.result()?.saved ?? [];
+    if (saved.length < 2) return [];
+    return saved.map((entry) => ({ id: entry.clientId, text: describeScore(entry) }));
   });
   protected readonly failedText = computed(() => {
     const failed = this.result()?.failed ?? [];
