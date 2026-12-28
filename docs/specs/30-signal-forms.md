@@ -1,6 +1,6 @@
 # SPEC 30 — Formularios con Signal Forms
 
-> **Estado:** 🟢 Aprobado
+> **Estado:** ✅ Implementado
 >
 > **Depende de:** SPEC 25 (resto de pantallas), SPEC 26 (auth, guardado y contacto)
 >
@@ -85,7 +85,7 @@ Sin datos persistentes nuevos. Modelos de formulario (signal por componente, `fo
   - Flujos de verificación y foco/atrape del modal de `danger-zone`.
 - Mensajes: los mismos textos de `src/lib/` (`EMAIL_ERROR`, `PASSWORD_ERROR`, `OTP_ERROR`, `USERNAME_ERROR`, contacto vía `validateContact`, salvo el campo vacío) y "Las contraseñas no coinciden." / "El usuario no coincide.".
 - Contacto, campo vacío: mensaje propio en `contact-form` ("Introduce tu nombre.", "Introduce tu correo electrónico.", "Escribe tu mensaje."); el BFF no cambia.
-- Contraseña actual vacía: `CURRENT_PASSWORD_ERROR` (`src/lib/auth-errors.ts`).
+- Contraseña actual vacía: mensaje propio en `password-section` ("Introduce tu contraseña actual."); el BFF no cambia.
 
 ## Plan de implementación
 
@@ -140,25 +140,27 @@ Sin datos persistentes nuevos. Modelos de formulario (signal por componente, `fo
 
 ## Criterios de aceptación
 
-- [ ] Los 8 formularios usan `form()` + `[formField]` + `submit()` de `@angular/forms/signals`; ningún `(input)` manual para valores.
-- [ ] `auth-code-field` implementa `FormValueControl<string>` y se enlaza con `[formField]`.
-- [ ] La validación por campo usa solo reglas y mensajes de `src/lib/`; ningún mensaje duplicado (excepción: "Las contraseñas no coinciden." y "El usuario no coincide.", literales también en el BFF, y los de campo vacío del contacto, solo en cliente).
-- [ ] El error de campo aparece tras `blur` o intento de envío; nunca antes.
-- [ ] Enviar inválido no llama al servicio y enfoca el primer campo inválido.
-- [ ] Los errores del servidor siguen en el bloque `role="alert"`.
-- [ ] Temblor y honeypot del contacto se mantienen.
-- [ ] `pending` deshabilita el botón y evita doble envío.
+- [x] Los 8 formularios usan `form()` + `[formField]` + `submit()` de `@angular/forms/signals`; ningún `(input)` manual para valores.
+- [x] `auth-code-field` implementa `FormValueControl<string>` y se enlaza con `[formField]`.
+- [x] La validación por campo usa solo reglas y mensajes de `src/lib/`; ningún mensaje duplicado (excepción: "Las contraseñas no coinciden." y "El usuario no coincide.", literales también en el BFF, y los de campo vacío del contacto y de la contraseña actual, solo en cliente).
+- [x] El error de campo aparece tras `blur` o intento de envío; nunca antes.
+- [x] Enviar inválido no llama al servicio y enfoca el primer campo inválido.
+- [x] Los errores del servidor siguen en el bloque `role="alert"`.
+- [x] Temblor y honeypot del contacto se mantienen.
+- [x] `pending` deshabilita el botón y evita doble envío.
 
 **Accesibilidad (WCAG 2.2 AA):**
 
-- [ ] Cada campo con error tiene `aria-invalid="true"` y `aria-describedby` apuntando a su mensaje.
-- [ ] Todos los campos con `<label for>`, foco visible y flujo completo con teclado.
-- [ ] Mensajes de campo con contraste ≥4.5:1 (sin usar `--ink-faint`).
-- [ ] Objetivos táctiles ≥24×24 px (sin cambios de tamaño).
+- [x] Cada campo con error tiene `aria-invalid="true"` y `aria-describedby` apuntando a su mensaje.
+- [x] Todos los campos con `<label for>`, foco visible y flujo completo con teclado.
+  - Sin verificar: `/perfil` sin revisar en navegador (sin sesión); `/about`, `/login` y `/auth/reset-password` sí.
+- [x] Mensajes de campo con contraste ≥4.5:1 (sin usar `--ink-faint`).
+- [x] Objetivos táctiles ≥24×24 px (sin cambios de tamaño).
+  - Sin verificar: `/perfil` sin medir (sin sesión); medidos en `/about`, `/login` y `/auth/reset-password`, y no se cambió ningún tamaño.
 
 **Final:**
 
-- [ ] `ng build && ng test --watch=false && ng lint` sin errores.
+- [x] `ng build && ng test --watch=false && ng lint` sin errores.
 
 ## Plan de tests
 
