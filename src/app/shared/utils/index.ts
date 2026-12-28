@@ -3,4 +3,5 @@ export { apiErrorMessage } from './api-error';
 export { formatScore } from './format';
 export { isNetworkError } from './network-error';
 export { isPlayerUrl } from './player-route';
+export { isStandalone } from './standalone';
 export { uuidV4 } from './uuid';

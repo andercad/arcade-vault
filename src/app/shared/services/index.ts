@@ -4,6 +4,8 @@ export { AuthService } from './auth.service';
 export type { SignInInput, SignUpInput, SignUpResult } from './auth.service';
 export { DataPrefetchService } from './data-prefetch.service';
 export { GamesService } from './games.service';
+export { InstallPromptStore } from './install-prompt.store';
+export { InstallService } from './install.service';
 export { LastUserStore } from './last-user.store';
 export { NavigationService } from './navigation.service';
 export { NetworkStatusService } from './network-status.service';
