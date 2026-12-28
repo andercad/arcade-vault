@@ -1,5 +1,6 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import type { Orientation } from '@/lib/game-engine';
+import { isStandalone } from '@shared/utils';
 import { DestroyRef, Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
 
 /** Orientación que se bloquea al entrar a pantalla completa. */
@@ -86,7 +87,7 @@ export class FullscreenService {
    */
   async exit(): Promise<void> {
     const fullscreen = !!this.document.fullscreenElement;
-    const standalone = this.standalone();
+    const standalone = isStandalone(this.document.defaultView);
     if (fullscreen || standalone) {
       try {
         await this.orientation()?.lock?.('portrait');
@@ -131,7 +132,7 @@ export class FullscreenService {
   private async runEnter(el: HTMLElement, orientation: LockOrientation): Promise<boolean> {
     // PWA instalada: sin barra del navegador basta con bloquear la orientación (y no sale el aviso
     // de pantalla completa). Si el navegador no lo permite sin pantalla completa, se pide.
-    if (this.standalone()) {
+    if (isStandalone(this.document.defaultView)) {
       try {
         await this.orientation()?.lock?.(orientation);
         return true;
@@ -157,12 +158,6 @@ export class FullscreenService {
     const update = () => this.activeState.set(!!this.document.fullscreenElement);
     this.document.addEventListener('fullscreenchange', update);
     this.destroyRef.onDestroy(() => this.document.removeEventListener('fullscreenchange', update));
-  }
-
-  /** `true` si la app corre instalada como PWA (`display-mode: standalone`). */
-  private standalone(): boolean {
-    // Solo `standalone`: `display-mode: fullscreen` también coincide al usar la API Fullscreen.
-    return !!this.document.defaultView?.matchMedia?.('(display-mode: standalone)').matches;
   }
 
   private orientation(): LockableOrientation | undefined {

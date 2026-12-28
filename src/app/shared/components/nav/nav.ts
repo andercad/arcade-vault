@@ -12,6 +12,7 @@ import { IsActiveMatchOptions, RouterLink, RouterLinkActive } from '@angular/rou
 import { AuthService, SessionService } from '@shared/services';
 import { AccountMenuComponent } from '../account-menu/account-menu';
 import { AvatarComponent } from '../avatar/avatar';
+import { InstallButton } from '../install-button/install-button';
 
 interface NavLink {
   path: string;
@@ -32,7 +33,7 @@ interface NavLink {
  */
 @Component({
   selector: 'app-nav',
-  imports: [RouterLink, RouterLinkActive, AccountMenuComponent, AvatarComponent],
+  imports: [RouterLink, RouterLinkActive, AccountMenuComponent, AvatarComponent, InstallButton],
   templateUrl: './nav.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown.escape)': 'close()' },
