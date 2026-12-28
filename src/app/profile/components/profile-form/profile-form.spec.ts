@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
+import { USERNAME_ERROR } from '@/lib/auth-validation';
 import type { SessionUser } from '@shared/models';
 import { ProfileService } from '@profile/services';
 import { ProfileFormComponent } from './profile-form';
@@ -32,9 +33,15 @@ describe('ProfileFormComponent', () => {
   };
   const submit = async () => {
     el.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
     fixture.detectChanges();
   };
+  const blur = (id: string) => {
+    el.querySelector(`#${id}`)!.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+  };
+  const errorText = (id: string) => el.querySelector(`#${id}-error`)?.textContent?.trim();
 
   it('muestra el usuario actual con maxlength 10 y el botón deshabilitado sin cambios', () => {
     render();
@@ -54,15 +61,57 @@ describe('ProfileFormComponent', () => {
     expect(fixture.componentInstance.dirty()).toBe(false);
   });
 
-  it('usuario inválido → error con aria-invalid/describedby y sin petición', async () => {
+  it('usuario inválido: sin error hasta salir del campo', () => {
     render();
     type('a b');
-    await submit();
-    const alert = el.querySelector('[role="alert"]')!;
-    expect(alert.textContent).toContain('3 a 10 caracteres');
+    expect(el.querySelector('.field-error')).toBeNull();
+    expect(input().getAttribute('aria-invalid')).toBe('false');
+    blur('profile-username');
+    expect(errorText('profile-username')).toBe(USERNAME_ERROR);
     expect(input().getAttribute('aria-invalid')).toBe('true');
-    expect(input().getAttribute('aria-describedby')).toBe(alert.id);
+    expect(input().getAttribute('aria-describedby')).toBe('profile-username-error');
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('enviar inválido: error bajo el campo, foco en él y sin petición', async () => {
+    render();
+    document.body.append(el);
+    type('a b');
+    await submit();
+    expect(errorText('profile-username')).toBe(USERNAME_ERROR);
+    expect(document.activeElement).toBe(input());
     expect(updateUsername).not.toHaveBeenCalled();
+    el.remove();
+  });
+
+  it('mientras guarda deshabilita y no repite la petición', async () => {
+    render();
+    const response = new Subject<string>();
+    updateUsername.mockReturnValue(response);
+    type('otro');
+    await submit();
+    await submit();
+    expect(updateUsername).toHaveBeenCalledOnce();
+    expect(input().disabled).toBe(true);
+    expect(button().disabled).toBe(true);
+    response.next('OTRO');
+    await submit();
+  });
+
+  it('el aviso de guardado se oculta al editar', async () => {
+    render();
+    type('nuevo');
+    await submit();
+    type('nuevo2');
+    expect(el.querySelector('[role="status"]')).toBeNull();
+  });
+
+  it('un refresco de la sesión con el mismo nombre conserva el borrador', () => {
+    render();
+    type('borrador');
+    fixture.componentRef.setInput('user', { ...USER });
+    fixture.detectChanges();
+    expect(input().value).toBe('borrador');
   });
 
   it('envía el usuario recortado y confirma con role=status', async () => {

@@ -1,14 +1,27 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  Signal,
+} from '@angular/core';
+import { FormField, disabled, form, submit, validate } from '@angular/forms/signals';
 import { firstValueFrom } from 'rxjs';
-import { ProfileService } from '@profile/services';
-import { apiErrorMessage } from '@shared/utils';
+import { CURRENT_PASSWORD_ERROR } from '@/lib/auth-errors';
+import { validatePassword } from '@/lib/auth-validation';
+import { ProfileService, type ChangePasswordInput } from '@profile/services';
+import { focusFirstInvalid, rule, serverError } from '@shared/utils';
 
-type Field = 'current' | 'password' | 'repeat';
+const EMPTY: ChangePasswordInput = { current: '', password: '', repeat: '' };
 
 /**
  * Sección desplegable «Cambiar contraseña» de `/perfil` (solo para cuentas con identidad email;
- * lo decide la página). Pide la actual, la nueva y su repetición; el servidor valida y verifica
- * la actual. Al terminar se cierra con el aviso «Contraseña actualizada.».
+ * lo decide la página). Pide la actual, la nueva y su repetición (Signal Forms); el servidor
+ * vuelve a validar y verifica la actual. Al terminar se cierra con el aviso «Contraseña actualizada.».
  * @example
  * ```html
  * <app-password-section />
@@ -16,21 +29,40 @@ type Field = 'current' | 'password' | 'repeat';
  */
 @Component({
   selector: 'app-password-section',
+  imports: [FormField],
   templateUrl: './password-section.html',
   styleUrl: './password-section.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PasswordSectionComponent {
+  // ========== Dependencies ==========
   private readonly profile = inject(ProfileService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   // ========== State ==========
   protected readonly open = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly done = signal(false);
-  protected readonly pending = signal(false);
-  private readonly values: Record<Field, string> = { current: '', password: '', repeat: '' };
+  private readonly model = signal<ChangePasswordInput>({ ...EMPTY });
+  protected readonly passwordForm = form(this.model, (path) => {
+    disabled(path, () => this.pending());
+    validate(
+      path.current,
+      rule((value) => (value ? null : CURRENT_PASSWORD_ERROR)),
+    );
+    validate(path.password, rule(validatePassword));
+    validate(path.repeat, ({ value, valueOf }) =>
+      value() === valueOf(path.password)
+        ? undefined
+        : { kind: 'mismatch', message: 'Las contraseñas no coinciden.' },
+    );
+  });
 
-  // ========== Event handlers ==========
+  // ========== Computed ==========
+  protected readonly pending: Signal<boolean> = computed(() => this.passwordForm().submitting());
+
+  // ========== Public methods ==========
   protected show(): void {
     this.done.set(false);
     this.open.set(true);
@@ -39,32 +71,35 @@ export class PasswordSectionComponent {
   protected cancel(): void {
     this.open.set(false);
     this.error.set(null);
-    this.reset();
+    this.passwordForm().reset({ ...EMPTY });
   }
 
-  protected onInput(field: Field, event: Event): void {
-    this.values[field] = (event.target as HTMLInputElement).value;
-  }
-
-  protected async submit(event: Event): Promise<void> {
+  protected onSubmit(event: Event): void {
     event.preventDefault();
-    if (this.pending()) return;
+    void submit(this.passwordForm, {
+      action: () => this.save(),
+      onInvalid: () => this.handleInvalid(),
+    });
+  }
+
+  // ========== Private methods ==========
+  private async save(): Promise<void> {
     this.error.set(null);
     this.done.set(false);
-    this.pending.set(true);
     try {
-      await firstValueFrom(this.profile.changePassword({ ...this.values }));
-      this.reset();
+      await firstValueFrom(this.profile.changePassword({ ...this.model() }), {
+        defaultValue: undefined,
+      });
+      this.passwordForm().reset({ ...EMPTY });
       this.open.set(false);
       this.done.set(true);
     } catch (error) {
-      this.error.set(apiErrorMessage(error));
-    } finally {
-      this.pending.set(false);
+      this.error.set(serverError(error));
     }
   }
 
-  private reset(): void {
-    this.values.current = this.values.password = this.values.repeat = '';
+  private handleInvalid(): void {
+    this.error.set(null);
+    afterNextRender(() => focusFirstInvalid(this.host.nativeElement), { injector: this.injector });
   }
 }
