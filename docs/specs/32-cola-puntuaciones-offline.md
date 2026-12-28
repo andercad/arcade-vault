@@ -134,6 +134,7 @@ Decisión de `game-player` al terminar la partida:
 - **Vuelve la red:**
   - Se verifica la sesión y se envía la cola.
   - Aviso "▸ 2 PUNTUACIONES GUARDADAS" (o "▸ 12.340 PTS EN SNAKE GUARDADOS" si es una).
+  - Con 2 o más guardadas, desplegable "VER DETALLE" (cerrado) con juego y puntos de cada una.
   - Visible en cualquier pantalla salvo el reproductor (aparece al salir).
 - **Sesión caducada al volver:** la cola espera y se envía cuando el dueño vuelve a iniciar sesión.
 - **Invitado:**
@@ -145,6 +146,7 @@ Decisión de `game-player` al terminar la partida:
 
 - [ ] `score-sync-notice`: `role="status"` (guardadas) y `role="alert"` (error); no roba el foco.
 - [ ] "REINTENTAR" y "CERRAR": `<button>` nativo, alcanzables con Tab, foco visible, objetivo ≥24×24 px.
+- [ ] "VER DETALLE": `<details>`/`<summary>` nativos fuera de `role="status"`, Tab + Enter/Espacio, foco visible, objetivo ≥24 px; lista con scroll enfocable y con nombre.
 - [ ] Contador de la banda dentro del mismo `role="status"`; contraste ≥4.5:1 (sin `--ink-faint`).
 - [ ] Texto `queued` del modal con `role="status"`.
 - [ ] axe sin incidencias nuevas respecto a la deuda aceptada de la SPEC 25.
@@ -159,7 +161,7 @@ Decisión de `game-player` al terminar la partida:
 | `ScoreSyncService`                             | sin sesión/offline no envía; envía solo `ownerId` propio o `null`; en serie y una vez; 201 borra; 400/404 borra + error sin reintento; 401/500/red conserva + reintento; navega al Salón solo si hubo invitado; `retry`/`dismiss`; servidor no-op |
 | `GamePlayerComponent`                          | las cuatro filas de la tabla de decisión; mismo `clientId` en POST y encolado; HUD con `offlineUser`                                                                                                                                              |
 | `OfflineBanner`                                | sin cola: texto actual; con cola: "· N PUNTUACIONES PENDIENTES" (singular/plural)                                                                                                                                                                 |
-| `ScoreSyncNotice`                              | guardadas 1/N; error con y sin reintento; cerrar; oculto en el reproductor; vacío                                                                                                                                                                 |
+| `ScoreSyncNotice`                              | guardadas 1/N; detalle solo con N≥2 (cerrado, una línea por puntuación, fuera de `status`); error con y sin reintento; cerrar; oculto en el reproductor; vacío                                                                                    |
 | `HallOfFamePage` / `AuthForm`                  | recarga al guardar; aviso de `/login` desde la cola                                                                                                                                                                                               |
 | `scores-api` (spec del BFF)                    | `clientId` válido inserta; repetido → 201 sin segunda fila; inválido → 400; ausente → como hoy                                                                                                                                                    |
 
@@ -256,6 +258,7 @@ Un commit por paso (`32-cola-puntuaciones-offline: Paso N`).
 | 20 entradas, 7 días                                | Acota almacenamiento y puntuaciones viejas                   | 50/30 días; sin caducidad                            |
 | Aviso global en el shell (sustituye al del Salón)  | Un solo aviso para envíos por login u `online`               | Dos avisos distintos                                 |
 | Navegar al Salón solo tras canjear la del invitado | Conserva la SPEC 35 sin saltos inesperados al volver la red  | Navegar siempre                                      |
+| Recuento + detalle desplegable en el aviso         | Aviso compacto y detalle a un clic                           | Lista siempre visible                                |
 | Sin Background Sync                                | Soporte parcial (sin iOS/Firefox)                            | Background Sync                                      |
 
 ## Riesgos

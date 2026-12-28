@@ -22,6 +22,30 @@
   margin: 0;
   text-align: center;
 }
+summary {
+  width: fit-content;
+  margin: 0 auto;
+  padding: 0 6px;
+  line-height: 24px;
+  cursor: pointer;
+}
+.details-list {
+  max-height: 40vh;
+  margin: 4px 0 0;
+  padding: 4px 8px;
+  overflow-y: auto;
+  list-style: none;
+  line-height: 1.8;
+  text-align: center;
+}
+summary:focus-visible,
+.details-list:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+}
+.details-list:focus-visible {
+  outline-offset: -2px;
+}
 .actions {
   display: flex;
   gap: 10px;
