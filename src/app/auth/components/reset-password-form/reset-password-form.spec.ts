@@ -48,8 +48,15 @@ describe('ResetPasswordFormComponent', () => {
     type('reset-repeat', 'Aa1!aaaa');
   }
 
+  function blur(id: string): void {
+    byId(id).dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+  }
+  const fieldError = (id: string) => el.querySelector(`#${id}-error`)?.textContent?.trim();
+
   async function submit(): Promise<void> {
     (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -83,24 +90,30 @@ describe('ResetPasswordFormComponent', () => {
   describe('validación', () => {
     beforeEach(() => setup());
 
-    it('correo inválido → error en el correo', async () => {
+    const expectOnly = (id: string, message: string) => {
+      expect(fieldError(id)).toBe(message);
+      expect(byId(id).getAttribute('aria-invalid')).toBe('true');
+      expect(byId(id).getAttribute('aria-describedby')).toBe(`${id}-error`);
+      expect(el.querySelectorAll('.field-error').length).toBe(1);
+      expect(alert()).toBeUndefined();
+      expect(recover).not.toHaveBeenCalled();
+    };
+
+    it('correo inválido → error en el correo, con foco', async () => {
+      document.body.append(el);
       fillValid();
       type('reset-email', 'no-es-correo');
       await submit();
-      expect(alert()).toBe(EMAIL_ERROR);
-      expect(byId('reset-email').getAttribute('aria-invalid')).toBe('true');
-      expect(byId('reset-email').getAttribute('aria-describedby')).toBe('reset-error');
-      expect(recover).not.toHaveBeenCalled();
+      expectOnly('reset-email', EMAIL_ERROR);
+      expect(document.activeElement).toBe(byId('reset-email'));
+      el.remove();
     });
 
     it('código incompleto → error en el código', async () => {
       fillValid();
       type('reset-code', '123');
       await submit();
-      expect(alert()).toBe(OTP_ERROR);
-      expect(byId('reset-code').getAttribute('aria-invalid')).toBe('true');
-      expect(byId('reset-code').getAttribute('aria-describedby')).toBe('reset-error');
-      expect(recover).not.toHaveBeenCalled();
+      expectOnly('reset-code', OTP_ERROR);
     });
 
     it('contraseña débil → error en la contraseña', async () => {
@@ -108,19 +121,29 @@ describe('ResetPasswordFormComponent', () => {
       type('reset-pass', 'x');
       type('reset-repeat', 'x');
       await submit();
-      expect(alert()).toBe(PASSWORD_ERROR);
-      expect(byId('reset-pass').getAttribute('aria-invalid')).toBe('true');
-      expect(byId('reset-repeat').getAttribute('aria-invalid')).toBe('false');
-      expect(recover).not.toHaveBeenCalled();
+      expectOnly('reset-pass', PASSWORD_ERROR);
     });
 
     it('no coinciden → error en la repetición', async () => {
       fillValid();
       type('reset-repeat', 'Aa1!aaab');
       await submit();
-      expect(alert()).toBe('Las contraseñas no coinciden.');
-      expect(byId('reset-repeat').getAttribute('aria-describedby')).toBe('reset-error');
-      expect(recover).not.toHaveBeenCalled();
+      expectOnly('reset-repeat', 'Las contraseñas no coinciden.');
+    });
+
+    it('cada campo muestra su error al salir de él, no antes', () => {
+      expect(el.querySelector('.field-error')).toBeNull();
+      blur('reset-code');
+      expect(fieldError('reset-code')).toBe(OTP_ERROR);
+      expect(el.querySelectorAll('.field-error').length).toBe(1);
+    });
+
+    it('un cambio de ?email sustituye el correo y conserva lo escrito', () => {
+      fillValid();
+      fixture.componentRef.setInput('email', 'otro@vault.gg');
+      fixture.detectChanges();
+      expect(byId('reset-email').value).toBe('otro@vault.gg');
+      expect(byId('reset-code').value).toBe('123456');
     });
   });
 
@@ -170,6 +193,18 @@ describe('ResetPasswordFormComponent', () => {
     });
   });
 
+  describe('tras cambiarla', () => {
+    beforeEach(() => setup());
+
+    it('sigue deshabilitado y no repite la petición', async () => {
+      fillValid();
+      await submit();
+      await submit();
+      expect(recover).toHaveBeenCalledOnce();
+      expect(byId('reset-pass').disabled).toBe(true);
+    });
+  });
+
   describe('reenviar código', () => {
     beforeEach(() => setup());
 
@@ -187,13 +222,18 @@ describe('ResetPasswordFormComponent', () => {
       expect(status()).toContain('kai@vault.gg');
     });
 
-    it('con correo inválido muestra el error y no llama al servidor', async () => {
+    it('con correo inválido: EMAIL_ERROR bajo CORREO, nada en el código y sin petición', async () => {
+      document.body.append(el);
       type('reset-email', 'x');
+      blur('reset-code');
       resendButton().click();
       await fixture.whenStable();
       fixture.detectChanges();
-      expect(alert()).toBe(EMAIL_ERROR);
+      expect(fieldError('reset-email')).toBe(EMAIL_ERROR);
+      expect(fieldError('reset-code')).toBeUndefined();
+      expect(document.activeElement).toBe(byId('reset-email'));
       expect(forgotPassword).not.toHaveBeenCalled();
+      el.remove();
     });
 
     it('error del servidor al reenviar → alerta', async () => {

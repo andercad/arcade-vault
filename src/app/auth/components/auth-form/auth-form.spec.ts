@@ -60,9 +60,16 @@ describe('AuthFormComponent', () => {
     fixture.detectChanges();
   }
 
+  function blur(id: string): void {
+    byId(id).dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+  }
+  const fieldError = (id: string) => el.querySelector(`#${id}-error`)?.textContent?.trim();
+
   /** Envía y espera a que termine la petición (el envío es asíncrono). */
   async function submitAndWait(): Promise<void> {
     submit();
+    await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -89,29 +96,58 @@ describe('AuthFormComponent', () => {
       expect(el.querySelector('#auth-email')).toBeNull();
     });
 
-    it('sin datos → pide usuario o correo y marca el campo', () => {
-      submit();
-      expect(alert()).toBe('Introduce tu usuario o correo.');
+    it('sin datos → cada campo pide lo suyo y el foco va al primero', async () => {
+      document.body.append(el);
+      await submitAndWait();
+      expect(fieldError('auth-user')).toBe('Introduce tu usuario o correo.');
+      expect(fieldError('auth-pass')).toBe('Introduce tu contraseña.');
       expect(byId('auth-user').getAttribute('aria-invalid')).toBe('true');
-      expect(byId('auth-user').getAttribute('aria-describedby')).toBe('auth-error');
+      expect(byId('auth-user').getAttribute('aria-describedby')).toBe('auth-user-error');
+      expect(document.activeElement).toBe(byId('auth-user'));
+      expect(alert()).toBeUndefined();
+      el.remove();
+    });
+
+    it('el error aparece al salir del campo, no antes', () => {
+      expect(el.querySelector('.field-error')).toBeNull();
+      expect(byId('auth-user').getAttribute('aria-invalid')).toBe('false');
+      blur('auth-pass');
+      expect(fieldError('auth-pass')).toBe('Introduce tu contraseña.');
+      expect(el.querySelectorAll('.field-error').length).toBe(1);
+      expect(byId('auth-user').getAttribute('maxlength')).toBe('254');
     });
 
     it('correo mal formado o usuario inválido → error de lib/', () => {
       type('auth-user', 'a@b');
-      type('auth-pass', 'x');
-      submit();
-      expect(alert()).toBe(EMAIL_ERROR);
+      blur('auth-user');
+      expect(fieldError('auth-user')).toBe(EMAIL_ERROR);
       type('auth-user', 'a b');
-      submit();
-      expect(alert()).toBe(USERNAME_ERROR);
+      expect(fieldError('auth-user')).toBe(USERNAME_ERROR);
     });
 
-    it('sin contraseña → la pide y marca solo ese campo', () => {
+    it('sin contraseña → la pide y marca solo ese campo', async () => {
       type('auth-user', 'px_kai');
-      submit();
-      expect(alert()).toBe('Introduce tu contraseña.');
+      await submitAndWait();
+      expect(fieldError('auth-pass')).toBe('Introduce tu contraseña.');
       expect(byId('auth-pass').getAttribute('aria-invalid')).toBe('true');
       expect(byId('auth-user').getAttribute('aria-invalid')).toBe('false');
+    });
+
+    it('los botones no quitan el foco al pulsarlos con el ratón', () => {
+      for (const b of el.querySelectorAll('button')) {
+        const event = new MouseEvent('mousedown', { cancelable: true });
+        b.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(true);
+      }
+    });
+
+    it('tras entrar sigue deshabilitado y no repite la petición', async () => {
+      type('auth-user', 'px_kai');
+      type('auth-pass', 'x');
+      await submitAndWait();
+      await submitAndWait();
+      expect(signIn).toHaveBeenCalledOnce();
+      expect(button('ENTRAR AL VAULT').disabled).toBe(true);
     });
 
     it('envío válido → llama a signIn con usuario y contraseña y recarga en /', async () => {
@@ -218,6 +254,18 @@ describe('AuthFormComponent', () => {
     });
   });
 
+  describe('volver al acceso', () => {
+    beforeEach(() => setup());
+
+    it('no muestra errores aunque el campo quedara tocado al salir', () => {
+      click('¿OLVIDASTE TU CONTRASEÑA?');
+      // En el navegador, el `blur` del campo que se quita del DOM.
+      fixture.componentInstance['authForm'].pass().markAsTouched();
+      click('VOLVER A INICIAR SESIÓN');
+      expect(el.querySelector('.field-error')).toBeNull();
+    });
+  });
+
   describe('crear cuenta', () => {
     beforeEach(() => {
       setup();
@@ -232,33 +280,33 @@ describe('AuthFormComponent', () => {
       expect(byId('auth-user').getAttribute('maxlength')).toBe('10');
     });
 
-    it('usuario inválido → error de usuario', () => {
+    it('usuario inválido → error de usuario', async () => {
       type('auth-user', 'ab');
       type('auth-email', 'kai@vault.gg');
       type('auth-pass', 'Aa1!aaaa');
-      submit();
-      expect(alert()).toBe(USERNAME_ERROR);
+      await submitAndWait();
+      expect(fieldError('auth-user')).toBe(USERNAME_ERROR);
       expect(byId('auth-user').getAttribute('aria-invalid')).toBe('true');
       expect(byId('auth-email').getAttribute('aria-invalid')).toBe('false');
       expect(byId('auth-pass').getAttribute('aria-invalid')).toBe('false');
     });
 
-    it('correo inválido → error de correo y solo ese campo marcado', () => {
+    it('correo inválido → error de correo y solo ese campo marcado', async () => {
       type('auth-user', 'px_kai');
       type('auth-email', 'nope');
       type('auth-pass', 'Aa1!aaaa');
-      submit();
-      expect(alert()).toBe(EMAIL_ERROR);
+      await submitAndWait();
+      expect(fieldError('auth-email')).toBe(EMAIL_ERROR);
       expect(byId('auth-email').getAttribute('aria-invalid')).toBe('true');
       expect(byId('auth-user').getAttribute('aria-invalid')).toBe('false');
     });
 
-    it('contraseña débil → error de contraseña', () => {
+    it('contraseña débil → error de contraseña', async () => {
       type('auth-user', 'px_kai');
       type('auth-email', 'kai@vault.gg');
       type('auth-pass', 'abc');
-      submit();
-      expect(alert()).toBe(PASSWORD_ERROR);
+      await submitAndWait();
+      expect(fieldError('auth-pass')).toBe(PASSWORD_ERROR);
       expect(byId('auth-pass').getAttribute('aria-invalid')).toBe('true');
     });
 
@@ -310,12 +358,27 @@ describe('AuthFormComponent', () => {
       expect(signUp).not.toHaveBeenCalled();
     });
 
-    it('cambiar de pestaña limpia errores y avisos', () => {
-      submit();
-      expect(alert()).toBeTruthy();
+    it('cambiar de pestaña limpia errores sin perder lo escrito y cambia las reglas', async () => {
+      type('auth-user', 'a b');
+      await submitAndWait();
+      expect(el.querySelector('.field-error')).toBeTruthy();
       click('INICIAR SESIÓN');
-      expect(alert()).toBeUndefined();
+      expect(el.querySelector('.field-error')).toBeNull();
       expect(byId('auth-user').getAttribute('aria-invalid')).toBe('false');
+      expect(byId('auth-user').value).toBe('a b');
+      expect(byId('auth-user').getAttribute('maxlength')).toBe('254');
+      type('auth-pass', 'x');
+      type('auth-user', 'px_kai');
+      await submitAndWait();
+      expect(signIn).toHaveBeenCalledWith({ identifier: 'px_kai', password: 'x' });
+    });
+
+    it('tras confirmar y volver, la contraseña está vacía y sin errores', async () => {
+      await fillValid();
+      click('VOLVER A INICIAR SESIÓN');
+      expect(byId('auth-pass').value).toBe('');
+      expect(byId('auth-user').value).toBe('px_kai');
+      expect(el.querySelector('.field-error')).toBeNull();
     });
   });
 
