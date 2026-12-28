@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import {
   Injectable,
   PLATFORM_ID,
@@ -14,18 +14,13 @@ import {
 import { isPlatformServer } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
 import type { LastUser, SessionUser } from '@shared/models';
+import { isNetworkError } from '@shared/utils';
 import { LastUserStore } from './last-user.store';
 import { NetworkStatusService } from './network-status.service';
 
 const SESSION_KEY = makeStateKey<SessionUser | null>('session-user');
 /** El servidor resolvió la sesión de una petición real (no en el prerender). */
 const RESOLVED_KEY = makeStateKey<boolean>('session-resolved');
-
-/**
- * Estados que significan "sin red": 0 (fallo de `fetch`) y 504, que es lo que devuelve el service
- * worker (ngsw) cuando su propio `fetch` falla.
- */
-const NETWORK_ERROR_STATUSES: readonly number[] = [0, 504];
 
 /**
  * Única fuente del jugador actual. En el servidor lo lee de `REQUEST_CONTEXT` (lo fija
@@ -103,12 +98,7 @@ export class SessionService {
         this.remember(res.user);
         this.settle(res.user, false);
       })
-      .catch((error: unknown) =>
-        this.settle(
-          null,
-          error instanceof HttpErrorResponse && NETWORK_ERROR_STATUSES.includes(error.status),
-        ),
-      );
+      .catch((error: unknown) => this.settle(null, isNetworkError(error)));
     return this.pending;
   }
 

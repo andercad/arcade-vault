@@ -105,14 +105,18 @@
           <div role="status" class="mono final-pending">
             MÍNIMO {{ formatScore(minScore()) }} PUNTOS PARA GUARDAR
           </div>
-        } @else if (!user()) {
-          <div>
-            <div class="pixel final-notice">INICIA SESIÓN PARA GUARDAR TU PUNTUACIÓN</div>
-            <div class="mono final-pending">SE GUARDARÁ AL INICIAR SESIÓN EN ESTA PESTAÑA</div>
-            <div class="input-row">
-              <a routerLink="/login" class="btn yellow">INICIAR SESIÓN</a>
+        } @else if (finished()?.ownerId === null) {
+          @if (saveState() === 'offline') {
+            <div role="alert" class="pixel save-error">{{ lostMessage() }}</div>
+          } @else {
+            <div>
+              <div class="pixel final-notice">INICIA SESIÓN PARA GUARDAR TU PUNTUACIÓN</div>
+              <div class="mono final-pending">SE GUARDARÁ AL INICIAR SESIÓN</div>
+              <div class="input-row">
+                <a routerLink="/login" class="btn yellow">INICIAR SESIÓN</a>
+              </div>
             </div>
-          </div>
+          }
         } @else {
           <div role="status">
             @switch (saveState()) {
@@ -122,10 +126,15 @@
               @case ('saved') {
                 <div class="toast-saved">▸ PUNTUACIÓN GUARDADA_</div>
               }
+              @case ('queued') {
+                <div class="pixel final-notice">
+                  SIN CONEXIÓN · SE GUARDARÁ AL VOLVER LA CONEXIÓN
+                </div>
+              }
             }
           </div>
           @if (saveState() === 'offline') {
-            <div role="alert" class="pixel save-error">SIN CONEXIÓN · NO SE GUARDÓ</div>
+            <div role="alert" class="pixel save-error">{{ lostMessage() }}</div>
           }
           @if (saveState() === 'error') {
             <div role="alert" class="pixel save-error">NO SE PUDO GUARDAR · REINTENTA</div>

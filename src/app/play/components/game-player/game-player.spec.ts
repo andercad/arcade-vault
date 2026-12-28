@@ -1,11 +1,12 @@
-import { Component, input, output, signal, type WritableSignal } from '@angular/core';
+import { Component, computed, input, output, signal, type WritableSignal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { NavigationEnd, NavigationStart, provideRouter, Router } from '@angular/router';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import type { GameSnapshot } from '@/lib/game-engine';
 import type { GameDefinition } from '@/lib/game-registry';
 import type { Game } from '@/lib/games';
-import type { SessionUser } from '@shared/models';
+import type { LastUser, SessionUser } from '@shared/models';
 import {
   NetworkStatusService,
   ScoreQueueStore,
@@ -21,7 +22,14 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const submitScore = vi.fn<(id: string, score: number, clientId: string) => Observable<void>>();
 const enqueue = vi.fn<(entry: object) => Promise<boolean>>();
 const network = { online: signal(true) };
-const session = { user: signal<SessionUser | null>(null), loading: signal(false) };
+const user = signal<SessionUser | null>(null);
+const offlineUser = signal<LastUser | null>(null);
+const session = {
+  user,
+  offlineUser,
+  knownUser: computed(() => user() ?? offlineUser()),
+  loading: signal(false),
+};
 const coarse = signal(false);
 const stopKeepOn = vi.fn();
 const fullscreen = {
@@ -81,6 +89,7 @@ describe('GamePlayerComponent', () => {
     enqueue.mockReset().mockResolvedValue(true);
     submitScore.mockReset().mockReturnValue(of(undefined));
     session.user.set(null);
+    session.offlineUser.set(null);
     session.loading.set(false);
     network.online.set(true);
     TestBed.overrideComponent(GamePlayerComponent, {
@@ -361,7 +370,7 @@ describe('GamePlayerComponent', () => {
 
     it('error: avisa con role=alert y el reintento vuelve a guardar la misma puntuación', () => {
       session.user.set(USER);
-      submitScore.mockReturnValueOnce(throwError(() => new Error('x')));
+      submitScore.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
       const { el, finish, click } = setup('snake');
       finish(42);
       expect(el.querySelector('[role="alert"]')?.textContent).toContain('NO SE PUDO GUARDAR');
@@ -373,27 +382,112 @@ describe('GamePlayerComponent', () => {
       expect(el.querySelector('.modal')!.textContent).toContain('PUNTUACIÓN GUARDADA');
     });
 
-    it('error sin red: mensaje SIN CONEXIÓN · NO SE GUARDÓ con role=alert y sin reintento', () => {
+    const failWith = (status: number) =>
+      submitScore.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status })));
+    const postedId = () => submitScore.mock.calls[0][2];
+    const queuedEntry = () => enqueue.mock.calls[0][0] as { clientId: string };
+    /** Encolar es asíncrono: espera y repinta. */
+    const settle = async (fixture: { whenStable(): Promise<unknown>; detectChanges(): void }) => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const QUEUED = 'SIN CONEXIÓN · SE GUARDARÁ AL VOLVER LA CONEXIÓN';
+    const LOST = 'NO SE GUARDÓ';
+
+    for (const status of [0, 504]) {
+      it(`fallo de red (status ${status}): encola con el usuario y el mismo clientId`, async () => {
+        session.user.set(USER);
+        failWith(status);
+        const { el, fixture, finish } = setup('snake');
+        finish(42);
+        await settle(fixture);
+        expect(enqueue).toHaveBeenCalledTimes(1);
+        expect(enqueue).toHaveBeenCalledWith({
+          clientId: postedId(),
+          gameId: 'snake',
+          gameTitle: 'SNAKE',
+          score: 42,
+          ownerId: 'u1',
+        });
+        expect(el.querySelector('.modal [role="status"]')?.textContent).toContain(QUEUED);
+        expect(el.querySelector('[role="alert"]')).toBeNull();
+        expect(el.querySelector('.modal')!.textContent).not.toContain('GUARDAR PUNTUACIÓN');
+      });
+    }
+
+    it('fallo de red e IndexedDB no disponible: NO SE GUARDÓ con role=alert y sin reintento', async () => {
       session.user.set(USER);
-      network.online.set(false);
-      submitScore.mockReturnValueOnce(throwError(() => new Error('x')));
-      const { el, finish } = setup('snake');
+      failWith(0);
+      enqueue.mockResolvedValue(false);
+      const { el, fixture, finish } = setup('snake');
       finish(42);
-      expect(el.querySelector('[role="alert"]')?.textContent).toContain(
-        'SIN CONEXIÓN · NO SE GUARDÓ',
+      await settle(fixture);
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain(LOST);
+      expect(el.querySelector('.modal button.yellow')).toBeNull();
+    });
+
+    it('salir del reproductor con el envío en curso no impide encolar si falla la red', () => {
+      session.user.set(USER);
+      const pending = new Subject<void>();
+      submitScore.mockReturnValue(pending);
+      const { fixture, finish } = setup('snake');
+      finish(42);
+      fixture.destroy();
+      pending.error(new HttpErrorResponse({ status: 0 }));
+      expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ ownerId: 'u1', score: 42 }));
+    });
+
+    it('la respuesta tardía de una partida anterior no cambia el estado de la actual', () => {
+      session.user.set(USER);
+      const first = new Subject<void>();
+      submitScore.mockReturnValueOnce(first).mockReturnValueOnce(new Subject<void>());
+      const { el, fixture, finish, click } = setup('snake');
+      finish(500);
+      click('JUGAR DE NUEVO');
+      finish(600);
+      first.next();
+      fixture.detectChanges();
+      expect(el.querySelector('.modal')!.textContent).toContain('GUARDANDO');
+    });
+
+    it('sin red con usuario recordado: nombre en el HUD, encola sin POST y avisa', async () => {
+      session.offlineUser.set({ v: 1, id: 'u1', name: 'ANDER' });
+      const { el, fixture, finish } = setup('snake');
+      expect(el.querySelector('.hud-stat .v')?.textContent).toBe('ANDER');
+      finish(77);
+      await settle(fixture);
+      expect(submitScore).not.toHaveBeenCalled();
+      expect(enqueue).toHaveBeenCalledWith(
+        expect.objectContaining({ clientId: expect.stringMatching(UUID), ownerId: 'u1' }),
       );
-      expect(el.querySelector('.modal')!.textContent).not.toContain('REINTENTA');
-      expect(
-        Array.from(el.querySelectorAll('.modal button')).some((b) =>
-          b.textContent?.includes('GUARDAR PUNTUACIÓN'),
-        ),
-      ).toBe(false);
-      expect(submitScore).toHaveBeenCalledTimes(1);
+      expect(el.querySelector('.modal [role="status"]')?.textContent).toContain(QUEUED);
+      expect(el.querySelector('.modal')!.textContent).not.toContain('INICIA SESIÓN');
+    });
+
+    it('usuario recordado e IndexedDB no disponible: NO SE GUARDÓ', async () => {
+      network.online.set(false);
+      session.offlineUser.set({ v: 1, id: 'u1', name: 'ANDER' });
+      enqueue.mockResolvedValue(false);
+      const { el, fixture, finish } = setup('snake');
+      finish(77);
+      await settle(fixture);
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain(`SIN CONEXIÓN · ${LOST}`);
+    });
+
+    it('invitado e IndexedDB no disponible: NO SE GUARDÓ sin prometer el guardado', async () => {
+      enqueue.mockResolvedValue(false);
+      const { el, fixture, finish } = setup('snake');
+      finish(77);
+      await settle(fixture);
+      expect(queuedEntry()).toEqual(expect.objectContaining({ ownerId: null }));
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain(LOST);
+      expect(el.querySelector('.modal')!.textContent).not.toContain('SE GUARDARÁ');
+      expect(el.querySelector('.modal')!.textContent).not.toContain('SIN CONEXIÓN');
     });
 
     it('error con red: sigue el mensaje de reintento', () => {
       session.user.set(USER);
-      submitScore.mockReturnValueOnce(throwError(() => new Error('x')));
+      submitScore.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
       const { el, finish } = setup('snake');
       finish(42);
       expect(el.querySelector('[role="alert"]')?.textContent).toContain('REINTENTA');
@@ -420,9 +514,7 @@ describe('GamePlayerComponent', () => {
         score: 77,
         ownerId: null,
       });
-      expect(el.querySelector('.modal')!.textContent).toContain(
-        'SE GUARDARÁ AL INICIAR SESIÓN EN ESTA PESTAÑA',
-      );
+      expect(el.querySelector('.modal')!.textContent).toContain('SE GUARDARÁ AL INICIAR SESIÓN');
     });
 
     it('con sesión no crea pendiente ni muestra el texto', () => {

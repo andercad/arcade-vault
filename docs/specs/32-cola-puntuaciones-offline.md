@@ -118,12 +118,12 @@ Reglas de envío (`ScoreSyncService`):
 
 Decisión de `game-player` al terminar la partida:
 
-| Situación                     | Acción                                                                   | Estado / texto                                                  |
-| ----------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| `user()` y online             | `POST` con `clientId`; si falla sin red → encola con `ownerId = user.id` | `saved` / `error` (con reintento) / `queued`                    |
-| Sin `user()`, `offlineUser()` | Encola con `ownerId = offlineUser.id`                                    | `queued`: "SIN CONEXIÓN · SE GUARDARÁ AL VOLVER LA CONEXIÓN"    |
-| Invitado                      | Encola con `ownerId = null` (sustituye la anterior)                      | Texto SPEC 35 ("SE GUARDARÁ AL INICIAR SESIÓN EN ESTA PESTAÑA") |
-| IndexedDB falla al encolar    | –                                                                        | "SIN CONEXIÓN · NO SE GUARDÓ" (como SPEC 31)                    |
+| Situación                     | Acción                                                                   | Estado / texto                                                        |
+| ----------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `user()` y online             | `POST` con `clientId`; si falla sin red → encola con `ownerId = user.id` | `saved` / `error` (con reintento) / `queued`                          |
+| Sin `user()`, `offlineUser()` | Encola con `ownerId = offlineUser.id`                                    | `queued`: "SIN CONEXIÓN · SE GUARDARÁ AL VOLVER LA CONEXIÓN"          |
+| Invitado                      | Encola con `ownerId = null` (sustituye la anterior)                      | Texto SPEC 35 sin "EN ESTA PESTAÑA" ("SE GUARDARÁ AL INICIAR SESIÓN") |
+| IndexedDB falla al encolar    | –                                                                        | "NO SE GUARDÓ"; sin red, "SIN CONEXIÓN · NO SE GUARDÓ"                |
 
 ## Comportamiento (UX)
 
@@ -238,7 +238,7 @@ Un commit por paso (`32-cola-puntuaciones-offline: Paso N`).
 - [ ] Una `av_pending_score` existente se migra a la cola; ningún código nuevo escribe esa clave.
 - [ ] Banda "SIN CONEXIÓN · N PUNTUACIONES PENDIENTES" con cola; sin cola, el texto actual.
 - [ ] Aviso global tras el envío, nunca dentro del reproductor; error con "REINTENTAR".
-- [ ] IndexedDB no disponible → "SIN CONEXIÓN · NO SE GUARDÓ" sin romper el juego.
+- [ ] IndexedDB no disponible → "NO SE GUARDÓ" (con "SIN CONEXIÓN ·" sin red) sin romper el juego.
 - [ ] Criterios de accesibilidad de la sección anterior cumplidos.
 - [ ] `ng build && ng test --watch=false && ng lint` OK (`verify`).
 
