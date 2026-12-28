@@ -11,7 +11,6 @@ import {
 } from '@angular/core';
 import { FormField, disabled, form, submit, validate } from '@angular/forms/signals';
 import { firstValueFrom } from 'rxjs';
-import { CURRENT_PASSWORD_ERROR } from '@/lib/auth-errors';
 import { validatePassword } from '@/lib/auth-validation';
 import { ProfileService, type ChangePasswordInput } from '@profile/services';
 import { focusFirstInvalid, rule, serverError } from '@shared/utils';
@@ -49,7 +48,7 @@ export class PasswordSectionComponent {
     disabled(path, () => this.pending());
     validate(
       path.current,
-      rule((value) => (value ? null : CURRENT_PASSWORD_ERROR)),
+      rule((value) => (value ? null : 'Introduce tu contraseña actual.')),
     );
     validate(path.password, rule(validatePassword));
     validate(path.repeat, ({ value, valueOf }) =>
@@ -65,6 +64,8 @@ export class PasswordSectionComponent {
   // ========== Public methods ==========
   protected show(): void {
     this.done.set(false);
+    // Quitar del DOM el campo enfocado dispara su `blur` y lo deja `touched` tras `cancel`.
+    this.passwordForm().reset();
     this.open.set(true);
   }
 

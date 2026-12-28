@@ -1,7 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
-import { CURRENT_PASSWORD_ERROR } from '@/lib/auth-errors';
 import { PASSWORD_ERROR } from '@/lib/auth-validation';
 import { ProfileService } from '@profile/services';
 import { PasswordSectionComponent } from './password-section';
@@ -77,6 +76,15 @@ describe('PasswordSectionComponent', () => {
     expect(changePassword).not.toHaveBeenCalled();
   });
 
+  it('al reabrir no muestra errores aunque el campo quedara tocado al cerrarse', () => {
+    click('CAMBIAR CONTRASEÑA');
+    click('CANCELAR');
+    // En el navegador, el `blur` del campo que se quita del DOM.
+    fixture.componentInstance['passwordForm'].current().markAsTouched();
+    click('CAMBIAR CONTRASEÑA');
+    expect(el.querySelector('.field-error')).toBeNull();
+  });
+
   it('envía los tres valores, se cierra y avisa con role=status', async () => {
     click('CAMBIAR CONTRASEÑA');
     fillAll();
@@ -121,7 +129,7 @@ describe('PasswordSectionComponent', () => {
     click('CAMBIAR CONTRASEÑA');
     expect(el.querySelector('.field-error')).toBeNull();
     blur('pw-current');
-    expect(errorText('pw-current')).toBe(CURRENT_PASSWORD_ERROR);
+    expect(errorText('pw-current')).toBe('Introduce tu contraseña actual.');
     fill('pw-new', 'corta');
     blur('pw-new');
     expect(errorText('pw-new')).toBe(PASSWORD_ERROR);
