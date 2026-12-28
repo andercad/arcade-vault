@@ -12,16 +12,20 @@
     [attr.maxlength]="length"
     [value]="value()"
     [disabled]="disabled()"
-    [attr.aria-invalid]="invalid()"
+    [attr.aria-invalid]="touched() && invalid()"
     [attr.aria-describedby]="describedBy()"
     (input)="onInput($event)"
+    (blur)="touch.emit()"
   />
+  <ng-content />
   @if (resendable()) {
+    <!-- `preventDefault` en mousedown: el `blur` pintaría el error y movería el botón. -->
     <button
       type="button"
       class="btn ghost resend-btn"
       [disabled]="resending() || disabled()"
       (click)="resend.emit()"
+      (mousedown)="$event.preventDefault()"
     >
       {{ resending() ? 'REENVIANDO…' : 'REENVIAR CÓDIGO' }}
     </button>
