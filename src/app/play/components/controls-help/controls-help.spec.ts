@@ -82,6 +82,50 @@ describe('ControlsHelpComponent', () => {
     expect(closed).not.toHaveBeenCalled();
   });
 
+  describe('al entrar a pantalla completa', () => {
+    afterEach(() => {
+      delete (document as { fullscreenElement?: Element | null }).fullscreenElement;
+    });
+
+    function enterFullscreen(element: Element | null): void {
+      Object.defineProperty(document, 'fullscreenElement', {
+        configurable: true,
+        get: () => element,
+      });
+      document.dispatchEvent(new Event('fullscreenchange'));
+    }
+
+    it('reabre el diálogo abierto sin emitir closed', async () => {
+      const { fixture, dialog, closed } = setup();
+      // Como en el navegador: el evento `close` llega diferido.
+      dialog.close = () => {
+        dialog.removeAttribute('open');
+        queueMicrotask(() => dialog.dispatchEvent(new Event('close')));
+      };
+      fixture.componentInstance.show();
+      const spy = vi.spyOn(dialog, 'showModal');
+      enterFullscreen(document.body);
+      await Promise.resolve();
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(dialog.open).toBe(true);
+      expect(closed).not.toHaveBeenCalled();
+    });
+
+    it('con el diálogo cerrado no lo abre', () => {
+      const { dialog } = setup();
+      enterFullscreen(document.body);
+      expect(dialog.open).toBe(false);
+    });
+
+    it('al salir de pantalla completa no lo reabre', () => {
+      const { fixture, dialog } = setup();
+      fixture.componentInstance.show();
+      const spy = vi.spyOn(dialog, 'showModal');
+      enterFullscreen(null);
+      expect(spy).not.toHaveBeenCalled();
+    });
+  });
+
   it('Esc dentro del diálogo no llega a window', () => {
     const { fixture, dialog } = setup();
     fixture.componentInstance.show();
