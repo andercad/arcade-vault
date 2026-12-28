@@ -83,7 +83,8 @@ Sin datos persistentes nuevos. Modelos de formulario (signal por componente, `fo
   - Reset tras envío.
   - `linkedSignal` de valores iniciales (email en reset, username en perfil).
   - Flujos de verificación y foco/atrape del modal de `danger-zone`.
-- Mensajes: los mismos textos de `src/lib/` (`EMAIL_ERROR`, `PASSWORD_ERROR`, `OTP_ERROR`, `USERNAME_ERROR`, contacto vía `validateContact`) y "Las contraseñas no coinciden." / "El usuario no coincide.".
+- Mensajes: los mismos textos de `src/lib/` (`EMAIL_ERROR`, `PASSWORD_ERROR`, `OTP_ERROR`, `USERNAME_ERROR`, contacto vía `validateContact`, salvo el campo vacío) y "Las contraseñas no coinciden." / "El usuario no coincide.".
+- Contacto, campo vacío: mensaje propio en `contact-form` ("Introduce tu nombre.", "Introduce tu correo electrónico.", "Escribe tu mensaje."); el BFF no cambia.
 - Contraseña actual vacía: `CURRENT_PASSWORD_ERROR` (`src/lib/auth-errors.ts`).
 
 ## Plan de implementación
@@ -141,7 +142,7 @@ Sin datos persistentes nuevos. Modelos de formulario (signal por componente, `fo
 
 - [ ] Los 8 formularios usan `form()` + `[formField]` + `submit()` de `@angular/forms/signals`; ningún `(input)` manual para valores.
 - [ ] `auth-code-field` implementa `FormValueControl<string>` y se enlaza con `[formField]`.
-- [ ] La validación por campo usa solo reglas y mensajes de `src/lib/`; ningún mensaje duplicado (excepción: "Las contraseñas no coinciden." y "El usuario no coincide.", literales también en el BFF).
+- [ ] La validación por campo usa solo reglas y mensajes de `src/lib/`; ningún mensaje duplicado (excepción: "Las contraseñas no coinciden." y "El usuario no coincide.", literales también en el BFF, y los de campo vacío del contacto, solo en cliente).
 - [ ] El error de campo aparece tras `blur` o intento de envío; nunca antes.
 - [ ] Enviar inválido no llama al servicio y enfoca el primer campo inválido.
 - [ ] Los errores del servidor siguen en el bloque `role="alert"`.

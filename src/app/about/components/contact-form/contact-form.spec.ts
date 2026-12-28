@@ -80,7 +80,7 @@ describe('ContactFormComponent', () => {
   it('salir de un campo vacío muestra solo su error', () => {
     field('email').dispatchEvent(new Event('blur'));
     fixture.detectChanges();
-    expect(errorText('email')).toBe('Completa todos los campos.');
+    expect(errorText('email')).toBe('Introduce tu correo electrónico.');
     expect(field('email').getAttribute('aria-invalid')).toBe('true');
     expect(field('email').getAttribute('aria-describedby')).toBe('contact-email-error');
     expect(el.querySelectorAll('.field-error').length).toBe(1);
@@ -96,8 +96,12 @@ describe('ContactFormComponent', () => {
     for (const id of FIELDS) {
       expect(field(id).getAttribute('aria-invalid')).toBe('true');
       expect(field(id).getAttribute('aria-describedby')).toBe(`contact-${id}-error`);
-      expect(errorText(id)).toBe('Completa todos los campos.');
     }
+    expect(FIELDS.map(errorText)).toEqual([
+      'Introduce tu nombre.',
+      'Introduce tu correo electrónico.',
+      'Escribe tu mensaje.',
+    ]);
     expect(document.activeElement).toBe(field('name'));
     expect(shaking()).toBe(true);
     await vi.advanceTimersByTimeAsync(400);

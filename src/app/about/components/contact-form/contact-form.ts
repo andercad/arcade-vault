@@ -18,13 +18,20 @@ type Field = 'name' | 'email' | 'message';
 
 /** Valores válidos de relleno para comprobar un campo aislado con `validateContact`. */
 const VALID: Record<Field, string> = { name: 'x', email: 'a@b.co', message: 'x' };
+/** Error de cada campo vacío (`validateContact` solo tiene un mensaje común). */
+const REQUIRED: Record<Field, string> = {
+  name: 'Introduce tu nombre.',
+  email: 'Introduce tu correo electrónico.',
+  message: 'Escribe tu mensaje.',
+};
 /** Duración del temblor del formulario cuando falta algún campo, en ms. */
 const SHAKE_MS = 400;
 const EMPTY: ContactMessage = { name: '', email: '', message: '', website: '' };
 
-/** Regla de un solo campo a partir de `validateContact`. */
+/** Regla de un solo campo: vacío → su mensaje; el resto, `validateContact`. */
 const contactRule = (field: Field) =>
   rule((value) => {
+    if (!value.trim()) return REQUIRED[field];
     const result = validateContact({ ...VALID, [field]: value });
     return result.ok ? null : result.error;
   });
