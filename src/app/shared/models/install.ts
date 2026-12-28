@@ -9,8 +9,11 @@ export interface InstallState {
   lastDismissedAt: string | null;
 }
 
-/** Cómo se puede instalar: diálogo nativo, instrucciones de iOS o de ninguna forma. */
-export type InstallMode = 'prompt' | 'ios' | null;
+/** Navegadores sin diálogo nativo, donde se instala siguiendo instrucciones. */
+export type ManualInstallMode = 'ios' | 'firefox-android' | 'firefox-windows';
+
+/** Cómo se puede instalar: diálogo nativo, instrucciones o de ninguna forma. */
+export type InstallMode = 'prompt' | ManualInstallMode | null;
 
 /** Evento `beforeinstallprompt` (Chromium), que `lib.dom` no declara. */
 export interface BeforeInstallPromptEvent extends Event {

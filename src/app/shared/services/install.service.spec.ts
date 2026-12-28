@@ -11,11 +11,19 @@ const DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0';
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1';
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15';
 
+const FIREFOX_ANDROID = 'Mozilla/5.0 (Android 14; Mobile; rv:143.0) Gecko/143.0 Firefox/143.0';
+const FXIOS =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) FxiOS/143.0 Mobile/15E148 Safari/605.1.15';
+const firefox = (os: string, version = 143) =>
+  `Mozilla/5.0 (${os}; rv:${version}.0) Gecko/20100101 Firefox/${version}.0`;
+const WINDOWS = 'Windows NT 10.0; Win64; x64';
+
 interface Options {
   state?: Partial<InstallState>;
   userAgent?: string;
   maxTouchPoints?: number;
   standalone?: boolean;
+  minimalUi?: boolean;
   platform?: 'browser' | 'server';
   watch?: boolean;
 }
@@ -25,12 +33,15 @@ function setup({
   userAgent = DESKTOP,
   maxTouchPoints = 0,
   standalone = false,
+  minimalUi = false,
   platform = 'browser',
   watch = true,
 }: Options = {}) {
   const win = Object.assign(new EventTarget(), {
     navigator: { userAgent, maxTouchPoints },
-    matchMedia: () => ({ matches: standalone }),
+    matchMedia: (query: string) => ({
+      matches: query.includes('minimal-ui') ? minimalUi : standalone,
+    }),
   });
   const store = {
     read: vi.fn((): InstallState => ({
@@ -146,8 +157,32 @@ describe('InstallService', () => {
     ['iPad', 'Mozilla/5.0 (iPad; CPU OS 12_0 like Mac OS X)', 5, 'ios'],
     ['Mac', MAC, 0, null],
     ['otro navegador sin evento', DESKTOP, 0, null],
+    ['Firefox de iOS', FXIOS, 5, 'ios'],
+    ['Firefox Android', FIREFOX_ANDROID, 5, 'firefox-android'],
+    ['Firefox 143 Windows', firefox(WINDOWS), 0, 'firefox-windows'],
+    ['Firefox 150 Windows', firefox(WINDOWS, 150), 0, 'firefox-windows'],
+    ['Firefox 142 Windows', firefox(WINDOWS, 142), 0, null],
+    ['Firefox Mac', firefox('Macintosh; Intel Mac OS X 10.15'), 0, null],
+    ['Firefox Linux', firefox('X11; Linux x86_64'), 0, null],
   ] as const)('%s → %s', (_name, userAgent, maxTouchPoints, expected) => {
     expect(setup({ userAgent, maxTouchPoints }).service.mode()).toBe(expected);
+  });
+
+  it('minimal-ui cuenta como instalada en Firefox', () => {
+    const { service } = setup({ userAgent: firefox(WINDOWS), minimalUi: true });
+    expect(service.mode()).toBeNull();
+  });
+
+  it('minimal-ui no cuenta como instalada fuera de Firefox', () => {
+    const { service, win } = setup({ minimalUi: true });
+    win.dispatchEvent(promptEvent());
+    expect(service.mode()).toBe('prompt');
+  });
+
+  it('el evento de instalación tiene prioridad sobre las instrucciones', () => {
+    const { service, win } = setup({ userAgent: FIREFOX_ANDROID });
+    win.dispatchEvent(promptEvent());
+    expect(service.mode()).toBe('prompt');
   });
 
   it('en el servidor no ofrece nada', () => {

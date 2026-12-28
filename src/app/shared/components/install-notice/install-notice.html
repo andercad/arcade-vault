@@ -1,7 +1,7 @@
 @if (visible()) {
   <div class="notice">
-    @if (mode() === 'ios') {
-      <p class="pixel text">PULSA COMPARTIR Y LUEGO «AÑADIR A PANTALLA DE INICIO»</p>
+    @if (instructions(); as steps) {
+      <p class="pixel text">{{ steps }}</p>
     } @else {
       <p class="pixel text">INSTALA ARCADE VAULT · JUEGA A PANTALLA COMPLETA Y SIN CONEXIÓN</p>
     }

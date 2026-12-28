@@ -1,11 +1,18 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { DestroyRef, Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
-import type { BeforeInstallPromptEvent, InstallMode, InstallState } from '@shared/models';
+import type {
+  BeforeInstallPromptEvent,
+  InstallMode,
+  InstallState,
+  ManualInstallMode,
+} from '@shared/models';
 import { isStandalone } from '@shared/utils';
 import { InstallPromptStore } from './install-prompt.store';
 
 const MAX_DISMISSALS = 3;
 const SNOOZE_MS = 30 * 24 * 60 * 60 * 1000;
+/** Primera versión de Firefox para Windows con apps web. */
+const FIREFOX_WINDOWS_MIN = 143;
 
 /**
  * Instalación de la PWA: captura `beforeinstallprompt`/`appinstalled` y decide cómo y cuándo
@@ -21,8 +28,8 @@ export class InstallService {
 
   // ========== State ==========
   private readonly promptEvent = signal<BeforeInstallPromptEvent | null>(null);
-  private readonly installed = signal(this.browser && isStandalone(this.document.defaultView));
-  private readonly ios = this.browser && this.isIos();
+  private readonly installed = signal(this.browser && this.isInstalled());
+  private readonly manual = this.browser ? this.manualMode() : null;
   private readonly state = signal<InstallState>(this.store.read());
   private watching = false;
 
@@ -31,7 +38,7 @@ export class InstallService {
   readonly mode = computed<InstallMode>(() => {
     if (this.installed()) return null;
     if (this.promptEvent()) return 'prompt';
-    return this.ios ? 'ios' : null;
+    return this.manual;
   });
 
   /**
@@ -103,11 +110,29 @@ export class InstallService {
     this.store.write(this.state());
   }
 
-  /** iPhone o iPad, incluido el iPad que se identifica como Mac. */
-  private isIos(): boolean {
+  /** Firefox instalado abre con `minimal-ui`; en otros navegadores eso no es estar instalada. */
+  private isInstalled(): boolean {
+    const win = this.document.defaultView;
+    if (isStandalone(win)) return true;
+    return (
+      /Firefox\//.test(win?.navigator?.userAgent ?? '') &&
+      !!win?.matchMedia?.('(display-mode: minimal-ui)').matches
+    );
+  }
+
+  /** Navegador que instala sin diálogo, según el agente de usuario; `null` en el resto. */
+  private manualMode(): ManualInstallMode | null {
     const navigator = this.document.defaultView?.navigator;
-    if (!navigator) return false;
+    if (!navigator) return null;
     const { userAgent, maxTouchPoints } = navigator;
-    return /iPhone|iPad/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
+    // El iPad puede identificarse como Mac. Firefox de iOS es `FxiOS` y cae aquí.
+    if (/iPhone|iPad/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1)) {
+      return 'ios';
+    }
+    const firefox = /Firefox\/(\d+)/.exec(userAgent);
+    if (!firefox) return null;
+    if (/Android/.test(userAgent)) return 'firefox-android';
+    const windows = /Windows/.test(userAgent) && Number(firefox[1]) >= FIREFOX_WINDOWS_MIN;
+    return windows ? 'firefox-windows' : null;
   }
 }

@@ -71,9 +71,16 @@ describe('InstallNotice', () => {
     expect(el.contains(document.activeElement)).toBe(false);
   });
 
-  it('ios: instrucciones y AHORA NO, sin INSTALAR', () => {
-    const { button, text } = setup('ios');
-    expect(text()).toContain('PULSA COMPARTIR Y LUEGO «AÑADIR A PANTALLA DE INICIO»');
+  it.each([
+    ['ios', 'PULSA COMPARTIR Y LUEGO «AÑADIR A PANTALLA DE INICIO»'],
+    ['firefox-android', 'ABRE EL MENÚ ⋮ Y PULSA «AÑADIR A PANTALLA DE INICIO»'],
+    [
+      'firefox-windows',
+      'PULSA EL ICONO DE APP WEB EN LA BARRA DE DIRECCIONES Y «AÑADIR A LA BARRA DE TAREAS»',
+    ],
+  ] as const)('%s: instrucciones y AHORA NO, sin INSTALAR', (mode, steps) => {
+    const { button, text } = setup(mode);
+    expect(text()).toContain(steps);
     expect(button('INSTALAR')).toBeUndefined();
     expect(button('AHORA NO')).toBeDefined();
   });

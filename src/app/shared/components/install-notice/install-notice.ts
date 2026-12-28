@@ -8,11 +8,11 @@ import {
   NetworkStatusService,
   ScoreSyncService,
 } from '@shared/services';
-import { isPlayerUrl } from '@shared/utils';
+import { installInstructions, isPlayerUrl } from '@shared/utils';
 
 /**
  * Aviso no modal para instalar la app (SPEC 39): «INSTALAR» y «AHORA NO», o las instrucciones en
- * iOS. No roba el foco, se oculta en el reproductor y espera mientras haya otro aviso (sin conexión,
+ * iOS y Firefox. No roba el foco, se oculta en el reproductor y espera mientras haya otro aviso (sin conexión,
  * versión nueva o puntuaciones). El host es una región `role="status"` siempre presente.
  * @example
  * ```html
@@ -55,6 +55,7 @@ export class InstallNotice {
       !this.sync.result(),
   );
   protected readonly mode = this.installer.mode;
+  protected readonly instructions = computed(() => installInstructions(this.mode()));
 
   // ========== Public methods ==========
   /** Abre el diálogo nativo; cancelarlo cuenta como rechazo. */

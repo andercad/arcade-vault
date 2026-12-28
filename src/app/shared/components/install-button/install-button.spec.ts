@@ -42,15 +42,19 @@ describe('InstallButton', () => {
     expect(dismiss).not.toHaveBeenCalled();
   });
 
-  it('ios: despliega y pliega las instrucciones sin llamar a install', () => {
-    const { button, help, click, install } = setup('ios');
+  it.each([
+    ['ios', 'AÑADIR A PANTALLA DE INICIO'],
+    ['firefox-android', 'ABRE EL MENÚ ⋮'],
+    ['firefox-windows', 'AÑADIR A LA BARRA DE TAREAS'],
+  ] as const)('%s: despliega y pliega las instrucciones sin llamar a install', (mode, steps) => {
+    const { button, help, click, install } = setup(mode);
     expect(button()!.getAttribute('aria-expanded')).toBe('false');
     expect(button()!.getAttribute('aria-controls')).toBe(help()!.id);
     expect(help()!.hidden).toBe(true);
     click();
     expect(button()!.getAttribute('aria-expanded')).toBe('true');
     expect(help()!.hidden).toBe(false);
-    expect(help()!.textContent).toContain('AÑADIR A PANTALLA DE INICIO');
+    expect(help()!.textContent).toContain(steps);
     click();
     expect(button()!.getAttribute('aria-expanded')).toBe('false');
     expect(help()!.hidden).toBe(true);
