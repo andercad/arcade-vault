@@ -24,7 +24,8 @@ Usar la rama `production` (la predeterminada) del proyecto de Neon. No tocar la 
    - Si prod ya estaba en Neon, `0003` ya las deja así: no hay que volcar nada.
    - Después, ejecutar `docs/neon/migrations/0004_fk_neon_auth_cascade.sql` (SPEC 36): borra huérfanos y crea `profiles_id_fkey`/`scores_user_id_fkey` con `on delete cascade` hacia `neon_auth."user"`, para que borrar un usuario en la consola de Neon borre su perfil y scores. Con el rol propietario, tras `0003`.
    - Si no, volcar de Supabase prod (SQL Editor, solo lectura) e importar en Neon dentro de `begin; … commit;`, **después** de `0003`: `select format('insert into scores (id, game_id, player_name, score, created_at) values (%L, %L, %L, %L, %L);', id, game_id, player_name, score, created_at) from public.scores;`
-6. **Verificar**: ejecutar `docs/references/deploy/neon-verify.sql` y comprobar:
+6. **Puntuaciones sin duplicados** (SPEC 32): ejecutar `docs/neon/migrations/0005_scores_client_id.sql` (añade `scores.client_id` y su índice único parcial), con el rol propietario y **antes** de desplegar el código de la SPEC 32: sin la columna, `POST /api/scores` con `clientId` responde 500.
+7. **Verificar**: ejecutar `docs/references/deploy/neon-verify.sql` y comprobar:
    - `games` = 5; `profiles` = 0 hasta que alguien se registre; `scores` = las heredadas, todas con `user_id` NULL.
    - `scores.user_id` nullable y sin `scores_user_id_fkey`.
    - `arcade_app` no puede borrar `games`, modificar `scores.score`, leer `neon_auth.account.password` ni escribir en `neon_auth`.
