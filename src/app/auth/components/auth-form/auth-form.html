@@ -34,9 +34,12 @@
         </button>
       </div>
 
-      @if (pendingScoreNotice(); as text) {
-        <div class="pending-score-notice mono" role="status">{{ text }}</div>
-      }
+      <!-- Región siempre presente: el aviso llega después (lectura asíncrona de la cola). -->
+      <div aria-live="polite">
+        @if (pendingScoreNotice(); as text) {
+          <div class="pending-score-notice mono" role="status">{{ text }}</div>
+        }
+      </div>
 
       <form novalidate (submit)="submit($event)">
         @if (error(); as message) {

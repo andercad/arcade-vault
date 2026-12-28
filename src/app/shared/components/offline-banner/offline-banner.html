@@ -1,6 +1,12 @@
 @if (!network.online()) {
   <p class="banner pixel">
     <span class="dot" aria-hidden="true"></span>
-    SIN CONEXIÓN · SE MUESTRAN LOS ÚLTIMOS DATOS GUARDADOS
+    @if (pending() === 0) {
+      SIN CONEXIÓN · SE MUESTRAN LOS ÚLTIMOS DATOS GUARDADOS
+    } @else if (pending() === 1) {
+      SIN CONEXIÓN · 1 PUNTUACIÓN PENDIENTE
+    } @else {
+      SIN CONEXIÓN · {{ pending() }} PUNTUACIONES PENDIENTES
+    }
   </p>
 }

@@ -63,3 +63,9 @@ select k, v from (
 -- Tras la SPEC 36 (migración 0004): la 0003 quitó scores_user_id_fkey y la 0004 la recrea (cascade)
 -- select conname, pg_get_constraintdef(oid) from pg_constraint
 --   where conname in ('profiles_id_fkey', 'scores_user_id_fkey');                       -- 2 filas, REFERENCES neon_auth."user"(id) ON DELETE CASCADE
+--
+-- Tras la SPEC 32 (migración 0005):
+-- select data_type, is_nullable from information_schema.columns
+--   where table_name = 'scores' and column_name = 'client_id';                          -- uuid YES
+-- select indexdef from pg_indexes where indexname = 'scores_client_id_key';             -- UNIQUE (client_id) WHERE (client_id IS NOT NULL)
+-- select has_column_privilege('arcade_app', 'public.scores', 'client_id', 'select');    -- true (lo exige on conflict)

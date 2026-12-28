@@ -35,6 +35,8 @@ const user = {
 
 describe('createNeonAuth', () => {
   describe('getSession', () => {
+    afterEach(() => vi.unstubAllEnvs());
+
     it('sin cookie no llama a Neon Auth', async () => {
       const fetchImpl = vi.fn();
       const { res } = fakeRes();
@@ -44,6 +46,7 @@ describe('createNeonAuth', () => {
     });
 
     it('con cookie reenvía token, Origin e IP de confianza y mapea el usuario', async () => {
+      vi.stubEnv('VERCEL', '1');
       const fetchImpl = vi.fn().mockResolvedValue(reply({ session: {}, user }));
       const { res, cookies } = fakeRes();
       const req = fakeReq(`x=1; ${SESSION_COOKIE}=${TOKEN}`, { 'x-real-ip': '2.2.2.2' });
