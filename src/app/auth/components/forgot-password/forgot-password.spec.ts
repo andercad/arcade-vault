@@ -29,9 +29,12 @@ describe('ForgotPasswordComponent', () => {
     input().value = email;
     input().dispatchEvent(new Event('input'));
     (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
     fixture.detectChanges();
   }
+
+  const fieldError = () => el.querySelector('#forgot-email-error')?.textContent?.trim();
 
   it('pinta el título, el campo con label y los botones', () => {
     expect(el.querySelector('h2')?.textContent).toBe('RECUPERAR CONTRASEÑA');
@@ -39,18 +42,33 @@ describe('ForgotPasswordComponent', () => {
     expect(el.querySelector('button[type="submit"]')?.textContent).toContain('ENVIAR CÓDIGO');
   });
 
-  it('correo mal formado → error con aria-invalid y aria-describedby, sin petición', async () => {
+  it('correo mal formado → error bajo el campo, con foco y sin petición', async () => {
+    document.body.append(el);
     await submit('no-es-correo');
-    expect(el.querySelector('[role="alert"]')?.textContent).toBe(EMAIL_ERROR);
+    expect(fieldError()).toBe(EMAIL_ERROR);
     expect(input().getAttribute('aria-invalid')).toBe('true');
-    expect(input().getAttribute('aria-describedby')).toBe('forgot-error');
+    expect(input().getAttribute('aria-describedby')).toBe('forgot-email-error');
+    expect(document.activeElement).toBe(input());
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    expect(forgotPassword).not.toHaveBeenCalled();
+    el.remove();
+  });
+
+  it('correo vacío: error al salir del campo y sin petición al enviar', async () => {
+    expect(fieldError()).toBeUndefined();
+    input().dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+    expect(fieldError()).toBe(EMAIL_ERROR);
+    await submit('');
     expect(forgotPassword).not.toHaveBeenCalled();
   });
 
-  it('correo vacío → error y sin petición', async () => {
-    await submit('');
-    expect(el.querySelector('[role="alert"]')).toBeTruthy();
-    expect(forgotPassword).not.toHaveBeenCalled();
+  it('ENVIAR y VOLVER no quitan el foco al pulsarlos con el ratón', () => {
+    for (const b of el.querySelectorAll('button')) {
+      const event = new MouseEvent('mousedown', { cancelable: true });
+      b.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    }
   });
 
   it('correo válido → pide el código y navega a /auth/reset-password con el correo', async () => {
@@ -74,6 +92,7 @@ describe('ForgotPasswordComponent', () => {
     );
     await submit('kai@vault.gg');
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('Demasiados correos');
+    expect(input().getAttribute('aria-describedby')).toBe('forgot-error');
     expect(el.querySelector('form')).toBeTruthy();
     expect(navigate).not.toHaveBeenCalled();
   });

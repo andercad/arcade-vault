@@ -56,10 +56,39 @@ describe('AuthCodeFieldComponent', () => {
     expect(input().getAttribute('aria-invalid')).toBe('false');
     expect(input().hasAttribute('aria-describedby')).toBe(false);
     fixture.componentRef.setInput('invalid', true);
+    fixture.componentRef.setInput('touched', true);
     fixture.componentRef.setInput('describedBy', 'err');
     fixture.detectChanges();
     expect(input().getAttribute('aria-invalid')).toBe('true');
     expect(input().getAttribute('aria-describedby')).toBe('err');
+  });
+
+  it('inválido pero sin visitar no marca aria-invalid', () => {
+    fixture.componentRef.setInput('invalid', true);
+    fixture.detectChanges();
+    expect(input().getAttribute('aria-invalid')).toBe('false');
+  });
+
+  it('emite touch al salir del campo y no antes', () => {
+    const touch = vi.fn();
+    component.touch.subscribe(touch);
+    type('12');
+    expect(touch).not.toHaveBeenCalled();
+    input().dispatchEvent(new Event('blur'));
+    expect(touch).toHaveBeenCalledOnce();
+  });
+
+  it('focus() enfoca el input', () => {
+    component.focus();
+    expect(document.activeElement).toBe(input());
+  });
+
+  it('pulsar REENVIAR con el ratón no quita el foco del campo', () => {
+    fixture.componentRef.setInput('resendable', true);
+    fixture.detectChanges();
+    const event = new MouseEvent('mousedown', { cancelable: true });
+    resendBtn()?.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
   });
 
   it('enfoca el campo al abrir solo con autofocus', async () => {

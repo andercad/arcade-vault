@@ -1,4 +1,4 @@
-<form class="contact-form" [class.shake]="shake()" novalidate (submit)="submit($event)">
+<form class="contact-form" [class.shake]="shake()" novalidate (submit)="onSubmit($event)">
   @if (sent(); as name) {
     <div class="terminal-success">
       <div class="term-bar" aria-hidden="true">
@@ -27,45 +27,56 @@
       </div>
     </div>
   } @else {
+    @let nameField = contactForm.name();
+    @let nameError = nameField.touched() && nameField.invalid();
     <div class="field">
       <label for="contact-name">NOMBRE</label>
       <input
         id="contact-name"
-        name="name"
         placeholder="px_kai"
         autocomplete="name"
-        [value]="values().name"
-        [attr.aria-invalid]="isInvalid('name')"
-        [attr.aria-describedby]="isInvalid('name') ? 'contact-error' : null"
-        (input)="update('name', $event)"
+        [formField]="contactForm.name"
+        [attr.aria-invalid]="nameError"
+        [attr.aria-describedby]="nameError ? 'contact-name-error' : null"
       />
+      @if (nameError) {
+        <p class="field-error" id="contact-name-error">{{ nameField.errors()[0]?.message }}</p>
+      }
     </div>
+    @let emailField = contactForm.email();
+    @let emailError = emailField.touched() && emailField.invalid();
     <div class="field">
       <label for="contact-email">CORREO ELECTRÓNICO</label>
       <input
         id="contact-email"
-        name="email"
         type="email"
         placeholder="jugador@vault.gg"
         autocomplete="email"
-        [value]="values().email"
-        [attr.aria-invalid]="isInvalid('email')"
-        [attr.aria-describedby]="isInvalid('email') ? 'contact-error' : null"
-        (input)="update('email', $event)"
+        [formField]="contactForm.email"
+        [attr.aria-invalid]="emailError"
+        [attr.aria-describedby]="emailError ? 'contact-email-error' : null"
       />
+      @if (emailError) {
+        <p class="field-error" id="contact-email-error">{{ emailField.errors()[0]?.message }}</p>
+      }
     </div>
+    @let messageField = contactForm.message();
+    @let messageError = messageField.touched() && messageField.invalid();
     <div class="field">
       <label for="contact-message">MENSAJE</label>
       <textarea
         id="contact-message"
-        name="message"
         rows="5"
         placeholder="Cuéntanos qué tienes en mente…"
-        [value]="values().message"
-        [attr.aria-invalid]="isInvalid('message')"
-        [attr.aria-describedby]="isInvalid('message') ? 'contact-error' : null"
-        (input)="update('message', $event)"
+        [formField]="contactForm.message"
+        [attr.aria-invalid]="messageError"
+        [attr.aria-describedby]="messageError ? 'contact-message-error' : null"
       ></textarea>
+      @if (messageError) {
+        <p class="field-error" id="contact-message-error">
+          {{ messageField.errors()[0]?.message }}
+        </p>
+      }
     </div>
 
     <!-- Honeypot: oculto para humanos -->
@@ -73,16 +84,14 @@
       <label for="contact-website">WEBSITE</label>
       <input
         id="contact-website"
-        name="website"
         tabindex="-1"
         autocomplete="off"
-        [value]="website()"
-        (input)="updateWebsite($event)"
+        [formField]="contactForm.website"
       />
     </div>
 
     @if (error(); as message) {
-      <div id="contact-error" class="terminal-error" role="alert">[ERROR] {{ message }}</div>
+      <div class="terminal-error" role="alert">[ERROR] {{ message }}</div>
     }
 
     <button class="btn xl press submit-btn" type="submit" [disabled]="pending()">

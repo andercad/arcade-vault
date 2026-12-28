@@ -12,7 +12,7 @@
         aria-labelledby="delete-title"
         novalidate
         (keydown)="trapFocus($event)"
-        (submit)="submit($event)"
+        (submit)="onSubmit($event)"
       >
         <h2 id="delete-title">ELIMINAR CUENTA</h2>
         <p class="mono delete-text">
@@ -21,23 +21,43 @@
         @if (error(); as message) {
           <div id="delete-error" class="terminal-error" role="alert">{{ message }}</div>
         }
+        @let confirmField = confirmForm.confirm();
+        @let confirmError = confirmField.touched() && confirmField.invalid();
         <div class="field confirm-field">
           <label for="delete-confirm">Escribe tu usuario para confirmar</label>
           <input
             #field
             id="delete-confirm"
             autocomplete="off"
-            [disabled]="pending()"
-            [attr.aria-invalid]="error() ? true : null"
-            [attr.aria-describedby]="error() ? 'delete-error' : null"
-            (input)="onInput($event)"
+            [formField]="confirmForm.confirm"
+            [attr.aria-invalid]="confirmError"
+            [attr.aria-describedby]="
+              confirmError ? 'delete-confirm-error' : error() ? 'delete-error' : null
+            "
           />
+          @if (confirmError) {
+            <p class="field-error" id="delete-confirm-error">
+              {{ confirmField.errors()[0]?.message }}
+            </p>
+          }
         </div>
+        <!-- `preventDefault` en mousedown: el `blur` pintaría el error y movería los botones. -->
         <div class="actions">
-          <button type="button" class="btn ghost" [disabled]="pending()" (click)="close()">
+          <button
+            type="button"
+            class="btn ghost"
+            [disabled]="pending()"
+            (click)="close()"
+            (mousedown)="$event.preventDefault()"
+          >
             CANCELAR
           </button>
-          <button type="submit" class="btn red" [disabled]="pending()">
+          <button
+            type="submit"
+            class="btn red"
+            [disabled]="pending()"
+            (mousedown)="$event.preventDefault()"
+          >
             {{ pending() ? 'ELIMINANDO…' : 'ELIMINAR' }}
           </button>
         </div>
