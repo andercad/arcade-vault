@@ -8,3 +8,10 @@ export interface SessionUser {
   /** La cuenta tiene identidad de email y contraseña (`credential`). */
   hasPassword: boolean;
 }
+
+/** Último usuario verificado, recordado para la sesión offline (`av_last_user`). */
+export interface LastUser {
+  v: 1;
+  id: string;
+  name: string;
+}
