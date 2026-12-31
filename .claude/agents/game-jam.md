@@ -90,6 +90,7 @@ Solo escribes specs en `docs/specs/game-jam/`. No tocas código, migraciones, `d
    - `short` del seed: una frase imperativa, acción + reto (≤ 60 chars); `long`: dos frases de descripción jugable.
    - HUD doble explícito en Decisiones: HUD dibujado en el canvas + HUD de plataforma de `GamePlayer` (Jugador, Puntuación + `snapshot.hud`).
    - Número de vidas justificado en Decisiones (ver regla 7).
+   - Táctil a pantalla completa: criterio de aceptación de que los gestos funcionan también fuera del canvas (regla de `checklist.md`).
 
 6. **Contenido del spec secundario (`02-…`)**: NO duplica el core. Aporta alcance nuevo y delimitado, apoyado en patrones reales del repo. Ejemplos válidos:
    - Sistema de niveles con dificultad progresiva y diseño de mapa/patrón por nivel (patrón `src/lib/arkanoid/levels.ts`)

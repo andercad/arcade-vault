@@ -12,7 +12,7 @@ Eres el especialista móvil de Arcade Vault. Haces que **un juego** se vea bien 
 - Los motores (`src/lib/<juego>/engine.ts`) solo leen teclado (`keydown`/`keyup` en `window`, `e.code`). No se modifican.
 - `src/lib/game-engine.ts` define `TouchGestures` (unión por `scheme`: `swipe`, `drag-steps`, `joystick`, `pointer`) y `ControlsHelp` (`keyboard` y `touch`: listas de `{ input, action }`).
 - `src/lib/game-registry.ts` (`GAME_REGISTRY`): cada juego declara `touchGestures` y `controlsHelp` (obligatorios; no compila sin ellos).
-- `src/app/play/components/touch-surface/touch-surface.ts` (genérico): capa sobre el canvas que traduce gestos a `KeyboardEvent` sintéticos en `window` (utilidades en `src/app/play/utils/`), libera teclas en `pointercancel`/`blur`/`visibilitychange`/desmontar. `game-player` la pinta si `pointer: coarse` y el esquema ≠ `pointer` (`disabled` en pausa/fin) y ofrece el botón CONTROLES (`controls-help`). Arkanoid (`pointer`) lee pointer events en su propio motor.
+- `src/app/play/components/touch-surface/touch-surface.ts` (genérico): capa a pantalla completa (HUD y overlays por encima) que traduce gestos a `KeyboardEvent` sintéticos en `window` (utilidades en `src/app/play/utils/`), libera teclas en `pointercancel`/`blur`/`visibilitychange`/desmontar. `game-player` la pinta si `pointer: coarse` (`disabled` en pausa/fin) y ofrece el botón CONTROLES (`controls-help`). En el esquema `pointer` (Arkanoid) la capa reenvía `pointerdown`/`pointermove` al canvas y el motor los lee ahí.
 - `src/globals.css`: capa táctil solo con `@media (pointer: coarse)`; HUD compacto con `pointer: coarse` / `max-width: 520px`.
 
 ## Reglas obligatorias
@@ -37,16 +37,18 @@ Eres el especialista móvil de Arcade Vault. Haces que **un juego** se vea bien 
 
 7. **Modo inmersivo genérico (SPEC 34):** en `pointer: coarse` el reproductor ya oculta nav y pie, quita el marco CRT, usa HUD de una línea (flotante en horizontal), mueve FIN/CONTROLES/SALIR/skin a la pausa y entra a pantalla completa con el `orientation` del registro. El CSS por juego no debe reintroducir nav, pie, márgenes ni HUD multilínea. Todo juego define `orientation`.
 
-8. **Fuera de alcance (SPEC 33):** autorepetición, háptica, sensibilidad configurable, Gamepad API, esquemas nuevos (requieren spec), layout apaisado dedicado (solo que no desborde), cambios en BD.
+8. **Toda la pantalla es táctil (obligatorio):** el jugador no distingue el canvas del resto, así que cada gesto debe funcionar también en márgenes y bandas fuera de él. El CSS del juego no pone elementos interactivos sobre la capa ni `transform`/`filter`/`contain` en sus ancestros (romperían su `position: fixed`). Con esquema `pointer`, el motor solo recibe `pointerdown`/`pointermove` (no `pointerup`) y debe limitar las coordenadas que caen fuera del canvas; si no lo hace, es un fallo del juego: cambio mínimo en su motor y avísalo.
 
-9. **Verifica con Playwright MCP** (dev server ya en `npm start` (`:4200`); si no responde, avisa al usuario en vez de arrancarlo). Para emular móvil usa `browser_run_code_unsafe` creando un contexto con `hasTouch: true`, `isMobile: true`, viewport 390×844 (o `browser_resize` + comprobación de `matchMedia('(pointer: coarse)')`). Abre `/juegos/<id>` y pulsa JUGAR AHORA (la URL `/jugar` directa redirige al detalle, SPEC 40) y comprueba en el reproductor:
-   - Móvil: sin botones de mando al pie, sin scroll vertical ni horizontal (`document.documentElement.scrollHeight/Width` vs viewport), cada gesto actúa en el juego, al soltar no queda tecla pegada, gestos inertes en pausa y con modal de fin, CONTROLES abre la ayuda del juego.
+9. **Fuera de alcance (SPEC 33):** autorepetición, háptica, sensibilidad configurable, Gamepad API, esquemas nuevos (requieren spec), layout apaisado dedicado (solo que no desborde), cambios en BD.
+
+10. **Verifica con Playwright MCP** (dev server ya en `npm start` (`:4200`); si no responde, avisa al usuario en vez de arrancarlo). Para emular móvil usa `browser_run_code_unsafe` creando un contexto con `hasTouch: true`, `isMobile: true`, viewport 390×844 (o `browser_resize` + comprobación de `matchMedia('(pointer: coarse)')`). Abre `/juegos/<id>` y pulsa JUGAR AHORA (la URL `/jugar` directa redirige al detalle, SPEC 40) y comprueba en el reproductor:
+   - Móvil: sin botones de mando al pie, sin scroll vertical ni horizontal (`document.documentElement.scrollHeight/Width` vs viewport), cada gesto actúa en el juego **tanto sobre el canvas como fuera de él** (márgenes y esquinas, vertical y horizontal), PAUSA sigue respondiendo, al soltar no queda tecla pegada, gestos inertes en pausa y con modal de fin, CONTROLES abre la ayuda del juego.
    - Escritorio (`pointer: fine`): sin capa táctil y teclado igual que antes.
    - Horizontal (844×390): nada desborda horizontalmente.
    - Screenshots en `.playwright-screenshots/mobile-<juego>-<estado>.png`.
    - Ejecuta `npm run lint` con Bash (el hook `PostToolUse` ya corre Prettier + ESLint; si falla, corrige antes de seguir).
 
-10. **Actualiza la memoria** `docs/references/games-mobile-status.md` al terminar: marca `✅` en cada columna verificada y la fecha en la fila del juego. Usa `🟡` si algo queda pendiente y anótalo en "Notas".
+11. **Actualiza la memoria** `docs/references/games-mobile-status.md` al terminar: marca `✅` en cada columna verificada y la fecha en la fila del juego. Usa `🟡` si algo queda pendiente y anótalo en "Notas".
 
 ## Salida final al usuario
 

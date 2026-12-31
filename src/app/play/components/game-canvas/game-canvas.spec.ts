@@ -112,6 +112,21 @@ describe('GameCanvasComponent', () => {
     expect(e.setOption).toHaveBeenCalledWith('skin', 'neon');
   });
 
+  it('forwardPointer repite el evento en el canvas sin burbujear', () => {
+    const { fixture, canvasCmp } = setup(fakeDefinition('a').definition);
+    const el = fixture.nativeElement as HTMLElement;
+    const received: PointerEvent[] = [];
+    const bubbled = vi.fn();
+    el.querySelector('canvas')!.addEventListener('pointerdown', (e) => received.push(e));
+    el.addEventListener('pointerdown', bubbled);
+    canvasCmp.forwardPointer(
+      new PointerEvent('pointerdown', { clientX: 12, clientY: 34, pointerId: 7 }),
+    );
+    expect(received).toHaveLength(1);
+    expect(received[0]).toMatchObject({ clientX: 12, clientY: 34, pointerId: 7 });
+    expect(bubbled).not.toHaveBeenCalled();
+  });
+
   it('al cambiar la definición destruye el motor anterior y crea el nuevo', () => {
     const a = fakeDefinition('a');
     const b = fakeDefinition('b');
