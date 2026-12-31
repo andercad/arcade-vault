@@ -1,7 +1,13 @@
 import { Component, computed, input, output, signal, type WritableSignal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { NavigationEnd, NavigationStart, provideRouter, Router } from '@angular/router';
+import {
+  GuardsCheckEnd,
+  NavigationStart,
+  provideRouter,
+  Router,
+  type RouterStateSnapshot,
+} from '@angular/router';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import type { GameSnapshot } from '@/lib/game-engine';
 import type { GameDefinition } from '@/lib/game-registry';
@@ -14,7 +20,7 @@ import {
   ScoresService,
   SessionService,
 } from '@shared/services';
-import { CoarsePointerService, FullscreenService } from '@play/services';
+import { CoarsePointerService, FullscreenService, PlayNavigation, ZoomLock } from '@play/services';
 import { GameCanvasComponent } from '../game-canvas/game-canvas';
 import { GamePlayerComponent } from './game-player';
 
@@ -33,6 +39,9 @@ const session = {
 };
 const coarse = signal(false);
 const markPlayed = vi.fn();
+const leave = vi.fn();
+const unlockZoom = vi.fn();
+const lockZoom = vi.fn(() => unlockZoom);
 const stopKeepOn = vi.fn();
 const fullscreen = {
   supported: signal(true),
@@ -89,6 +98,9 @@ describe('GamePlayerComponent', () => {
     };
     calls.length = 0;
     markPlayed.mockReset();
+    leave.mockReset();
+    lockZoom.mockClear();
+    unlockZoom.mockClear();
     enqueue.mockReset().mockResolvedValue(true);
     submitScore.mockReset().mockReturnValue(of(undefined));
     session.user.set(null);
@@ -109,6 +121,8 @@ describe('GamePlayerComponent', () => {
         { provide: InstallService, useValue: { markPlayed } },
         { provide: CoarsePointerService, useValue: { coarse } },
         { provide: FullscreenService, useValue: fullscreen },
+        { provide: PlayNavigation, useValue: { leave } },
+        { provide: ZoomLock, useValue: { lock: lockZoom } },
       ],
     });
   });
@@ -620,33 +634,173 @@ describe('GamePlayerComponent', () => {
       expect(fullscreen.exit).toHaveBeenCalled();
     });
 
-    it('NavigationStart sale antes de quitar el DOM; otros eventos no', () => {
-      const { fixture } = setup();
-      const events = TestBed.inject(Router).events as unknown as Subject<unknown>;
-      events.next(new NavigationEnd(1, '/', '/'));
+    const guardsEnd = (allowed: boolean, url = '/juegos') =>
+      (TestBed.inject(Router).events as unknown as Subject<unknown>).next(
+        new GuardsCheckEnd(1, url, url, {} as RouterStateSnapshot, allowed),
+      );
+
+    it('una navegación que se queda en el reproductor (restaurar el historial) no sale', () => {
+      setup();
+      guardsEnd(true, '/juegos/tetris/jugar');
       expect(fullscreen.exit).not.toHaveBeenCalled();
-      events.next(new NavigationStart(2, '/juegos'));
+    });
+
+    it('sale antes de quitar el DOM cuando los guards dejan salir', () => {
+      const { fixture } = setup();
+      guardsEnd(true);
       expect(fullscreen.exit).toHaveBeenCalledTimes(1);
       expect(fixture.nativeElement.querySelector('.av-player')).not.toBeNull();
     });
 
-    it('exit es idempotente: NavigationStart y destruir lo llaman sin error', () => {
-      const { fixture } = setup();
+    it('una navegación anulada (atrás) no sale de pantalla completa', () => {
+      setup();
       const events = TestBed.inject(Router).events as unknown as Subject<unknown>;
       events.next(new NavigationStart(1, '/juegos'));
+      guardsEnd(false);
+      expect(fullscreen.exit).not.toHaveBeenCalled();
+    });
+
+    it('exit es idempotente: la navegación y destruir lo llaman sin error', () => {
+      const { fixture } = setup();
+      guardsEnd(true);
       fixture.destroy();
       expect(fullscreen.exit).toHaveBeenCalledTimes(2);
     });
 
     it('tras destruir deja de escuchar la navegación', () => {
       const { fixture } = setup();
-      const events = TestBed.inject(Router).events as unknown as Subject<unknown>;
       fixture.destroy();
       fullscreen.exit.mockClear();
-      events.next(new NavigationStart(3, '/juegos'));
+      guardsEnd(true);
       expect(fullscreen.exit).not.toHaveBeenCalled();
     });
   });
+
+  describe('partida bloqueada (SPEC 40)', () => {
+    beforeEach(() => {
+      for (const id of ['tetris', 'snake']) localStorage.setItem(`av:controls-seen:${id}`, '1');
+    });
+    afterEach(() => vi.useRealTimers());
+
+    interface Player {
+      handleBack(): void;
+    }
+    const back = (fixture: { componentInstance: unknown; detectChanges(): void }) => {
+      (fixture.componentInstance as Player).handleBack();
+      fixture.detectChanges();
+    };
+    const resume = (el: HTMLElement) =>
+      el.querySelector<HTMLButtonElement>('.pause-menu button')!.click();
+
+    /** Táctil a pantalla completa y con la partida en marcha. */
+    function playingFullscreen() {
+      coarse.set(true);
+      fullscreen.active.set(true);
+      const view = setup('snake');
+      calls.length = 0;
+      return view;
+    }
+    const loseFullscreen = (fixture: { detectChanges(): void }) => {
+      fullscreen.active.set(false);
+      fixture.detectChanges();
+    };
+
+    it('atrás pausa la partida', () => {
+      const { fixture } = setup('snake');
+      back(fixture);
+      expect(calls).toEqual(['pause']);
+    });
+
+    it('atrás en PREPÁRATE quita la espera y deja el menú de pausa', () => {
+      const { fixture, el, emit } = setup('snake', true);
+      back(fixture);
+      emit({ status: 'paused' });
+      expect(el.querySelector('.start-overlay')).toBeNull();
+      expect(el.querySelector('.pause-menu')).not.toBeNull();
+      expect(fullscreen.enter).not.toHaveBeenCalled();
+    });
+
+    it('atrás en el modal de fin no hace nada', () => {
+      const { fixture, el, finish } = setup('snake');
+      finish(100);
+      calls.length = 0;
+      back(fixture);
+      expect(calls).toEqual([]);
+      expect(el.querySelector('.modal')).not.toBeNull();
+    });
+
+    it('atrás con la ayuda abierta: cerrarla no reanuda', () => {
+      const { fixture, el } = setup('snake');
+      (fixture.componentInstance as unknown as { openControls(): void }).openControls();
+      back(fixture);
+      calls.length = 0;
+      el.querySelector('dialog')!.close();
+      expect(calls).toEqual([]);
+    });
+
+    it('perder la pantalla completa pausa; REANUDAR vuelve a entrar y luego arranca', async () => {
+      const { fixture, el, emit } = playingFullscreen();
+      vi.useFakeTimers();
+      loseFullscreen(fixture);
+      expect(calls).toEqual(['pause']);
+      emit({ status: 'paused' });
+      resume(el);
+      expect(fullscreen.enter).toHaveBeenCalledWith(el.querySelector('.av-player'), 'landscape');
+      expect(calls).toEqual(['pause']);
+      await vi.advanceTimersByTimeAsync(700);
+      expect(calls).toEqual(['pause', 'resume']);
+    });
+
+    it('una pausa normal reanuda sin retraso ni entrada', () => {
+      const { el, emit } = playingFullscreen();
+      emit({ status: 'paused' });
+      resume(el);
+      expect(calls).toEqual(['resume']);
+      expect(fullscreen.enter).not.toHaveBeenCalled();
+    });
+
+    it('atrás mientras se recupera la pantalla completa anula la reanudación', async () => {
+      const { fixture, el, emit } = playingFullscreen();
+      vi.useFakeTimers();
+      loseFullscreen(fixture);
+      emit({ status: 'paused' });
+      resume(el);
+      back(fixture);
+      await vi.advanceTimersByTimeAsync(700);
+      expect(calls).not.toContain('resume');
+    });
+
+    it('PWA (active siempre false): no pausa', () => {
+      coarse.set(true);
+      const { fixture } = setup('snake');
+      calls.length = 0;
+      fixture.detectChanges();
+      expect(calls).toEqual([]);
+    });
+
+    it('en escritorio salir de pantalla completa no pausa', () => {
+      fullscreen.active.set(true);
+      const { fixture } = setup('snake');
+      loseFullscreen(fixture);
+      expect(calls).toEqual([]);
+    });
+
+    it('SALIR delega en PlayNavigation', () => {
+      const { emit, click } = setup('snake');
+      emit({ status: 'paused' });
+      click('SALIR');
+      expect(leave).toHaveBeenCalledWith('snake');
+    });
+
+    it('bloquea el zoom mientras vive el reproductor', () => {
+      const { fixture } = setup();
+      expect(lockZoom).toHaveBeenCalledTimes(1);
+      expect(unlockZoom).not.toHaveBeenCalled();
+      fixture.destroy();
+      expect(unlockZoom).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('HUD táctil y menú en la pausa', () => {
     // La ayuda se abre sola la primera vez en táctil: aquí ya está vista.
     beforeEach(() => {
@@ -716,10 +870,10 @@ describe('GamePlayerComponent', () => {
         .find((b) => b.textContent?.trim() === 'FIN')!
         .click();
       expect(calls).toContain('end');
-      const exit = [...menu(el)!.querySelectorAll('a')].find(
-        (x) => x.textContent?.trim() === 'SALIR',
-      )!;
-      expect(exit.getAttribute('href')).toBe('/juegos/snake');
+      [...menu(el)!.querySelectorAll('button')]
+        .find((b) => b.textContent?.trim() === 'SALIR')!
+        .click();
+      expect(leave).toHaveBeenCalledWith('snake');
     });
 
     it('escritorio: CONTROLES desde la pausa no reanuda al cerrar', () => {
@@ -814,16 +968,6 @@ describe('GamePlayerComponent', () => {
       expect(el.querySelector('.start-overlay')).toBeNull();
       expect(calls).toContain('resume');
       expect(fullscreen.enter).not.toHaveBeenCalled();
-    });
-
-    it('táctil: SALIR del menú enlaza al detalle del juego', () => {
-      coarse.set(true);
-      const { el, emit } = setup('snake');
-      emit({ status: 'paused' });
-      const exit = [...menu(el)!.querySelectorAll('a')].find(
-        (a) => a.textContent?.trim() === 'SALIR',
-      )!;
-      expect(exit.getAttribute('href')).toBe('/juegos/snake');
     });
   });
 

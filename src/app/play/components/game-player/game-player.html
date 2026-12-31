@@ -75,7 +75,7 @@
               }
               <button type="button" class="btn" (click)="openControls()">CONTROLES</button>
               <button type="button" class="btn magenta" (click)="finish()">FIN</button>
-              <a [routerLink]="['/juegos', game().id]" class="btn ghost">SALIR</a>
+              <button type="button" class="btn ghost pause-exit" (click)="leave()">SALIR</button>
             </div>
           </div>
         </div>
@@ -113,7 +113,7 @@
               <div class="pixel final-notice">INICIA SESIÓN PARA GUARDAR TU PUNTUACIÓN</div>
               <div class="mono final-pending">SE GUARDARÁ AL INICIAR SESIÓN</div>
               <div class="input-row">
-                <a routerLink="/login" class="btn yellow">INICIAR SESIÓN</a>
+                <a routerLink="/login" replaceUrl class="btn yellow">INICIAR SESIÓN</a>
               </div>
             </div>
           }
@@ -145,10 +145,15 @@
         }
         <div class="actions">
           <button type="button" class="btn" (click)="restart()">JUGAR DE NUEVO</button>
-          <a routerLink="/salon-de-la-fama" [queryParams]="{ juego: game().id }" class="btn yellow">
+          <a
+            routerLink="/salon-de-la-fama"
+            [queryParams]="{ juego: game().id }"
+            replaceUrl
+            class="btn yellow"
+          >
             VER SALÓN DE LA FAMA
           </a>
-          <a routerLink="/juegos" class="btn magenta">VOLVER AL VAULT</a>
+          <a routerLink="/juegos" replaceUrl class="btn magenta">VOLVER AL VAULT</a>
         </div>
       </div>
     </div>
