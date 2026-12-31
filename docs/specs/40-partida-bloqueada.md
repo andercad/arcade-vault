@@ -128,14 +128,14 @@ interface BackBlocker {
 - [x] Atrás en el modal de fin no hace nada.
 - [x] Táctil: perder la pantalla completa pausa; REANUDAR la recupera y arranca.
 - [x] Sin zoom en el reproductor; al salir se restaura.
-- [ ] Android real (pestaña y PWA), Frogger: atrás no cambia a vertical; pellizco y doble toque no hacen zoom.
+- [x] Android real (pestaña y PWA), Frogger: atrás no cambia a vertical; pellizco y doble toque no hacen zoom.
 - [x] `ng build && ng test --watch=false && ng lint` sin errores, cobertura ≥80 %.
 
 ### Accesibilidad (WCAG 2.2 AA)
 
 - [x] Tras el atrás, el foco va a REANUDAR.
 - [x] SALIR es un `button` nativo, con nombre visible, en el mismo orden de Tab.
-- [ ] El teclado no queda atrapado: `Esc` reanuda y SALIR sigue disponible.
+- [x] El teclado no queda atrapado: `Esc` reanuda y SALIR sigue disponible.
 - [x] Excepción documentada a 1.4.4 (cambio de tamaño): zoom bloqueado solo en el reproductor.
 
 ## Plan de tests
