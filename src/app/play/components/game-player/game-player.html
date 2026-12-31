@@ -44,10 +44,11 @@
         (stateChange)="snap.set($event)"
         (gameOver)="onGameOver($event)"
       />
-      @if (showTouchSurface()) {
+      @if (coarsePointer.coarse()) {
         <app-touch-surface
           [gestures]="definition().touchGestures"
           [disabled]="paused() || over() || waiting()"
+          (canvasPointer)="canvas.forwardPointer($event)"
         />
       }
       @if (waiting()) {

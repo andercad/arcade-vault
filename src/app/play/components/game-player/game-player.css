@@ -112,8 +112,12 @@
   }
 }
 
-/* Táctil: la pista de teclado (P/Esc) no aplica y quita alto al menú */
+/* Táctil: la pista de teclado (P/Esc) no aplica y quita alto al menú. «PREPÁRATE» ocupa toda la
+   pantalla, como la capa de gestos (el HUD queda por encima) */
 @media (pointer: coarse) {
+  .start-overlay {
+    position: fixed;
+  }
   .pause-hint {
     display: none;
   }

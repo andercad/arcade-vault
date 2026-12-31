@@ -74,6 +74,9 @@ class GameCanvasStub {
   setOption(key: string, value: string) {
     calls.push(`setOption:${key}=${value}`);
   }
+  forwardPointer(e: PointerEvent) {
+    calls.push(`forward:${e.type}`);
+  }
 }
 
 const game = (id: string): Game => ({ id, title: id.toUpperCase() }) as Game;
@@ -245,9 +248,17 @@ describe('GamePlayerComponent', () => {
       expect(layer().classList.contains('is-disabled')).toBe(true);
     });
 
-    it('el esquema pointer (Arkanoid) no usa la capa', () => {
+    it('esquema pointer (Arkanoid): la capa reenvía los eventos al canvas, salvo en pausa', () => {
       coarse.set(true);
-      expect(surface(setup('arkanoid').el)).toBeNull();
+      const { el, emit } = setup('arkanoid');
+      const touch = () => surface(el)!.dispatchEvent(new PointerEvent('pointerdown'));
+      calls.length = 0;
+      touch();
+      expect(calls).toEqual(['forward:pointerdown']);
+      emit({ status: 'paused' });
+      calls.length = 0;
+      touch();
+      expect(calls).toEqual([]);
     });
   });
 

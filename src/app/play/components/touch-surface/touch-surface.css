@@ -1,6 +1,7 @@
-/* Capa sobre `.crt-screen`; el gesto no debe hacer scroll, zoom ni seleccionar texto. */
+/* Capa a pantalla completa (solo se monta con puntero táctil): los márgenes fuera del canvas también
+   responden. El gesto no debe hacer scroll, zoom ni seleccionar texto. */
 :host {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 3;
   touch-action: none;

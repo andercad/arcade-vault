@@ -99,7 +99,7 @@ Cada paso lleva dos listas: **Acciones** y **Verificaciones** (observables: coma
    - **Verificaciones:**
      - En `/juegos/<slug>`, "JUGAR AHORA" monta el canvas (la URL `/jugar` directa redirige al detalle).
      - Terminar con menos de `<mínimo>` puntos muestra "MÍNIMO <mínimo> PUNTOS PARA GUARDAR" y no guarda; `POST /api/scores` con menos devuelve 400.
-     - Con emulación táctil los gestos controlan el juego y CONTROLES muestra la ayuda.
+     - Con emulación táctil los gestos controlan el juego, también tocando fuera del canvas, y CONTROLES muestra la ayuda.
 7. **Migración seed.**
    - **Acciones:**
      - Crear `docs/neon/migrations/NNNN_seed_<slug>.sql` con el `color` de `CATEGORY_COLOR[<CAT>]` (mapa de `checklist.md`).

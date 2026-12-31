@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   input,
+  output,
 } from '@angular/core';
 import type { TouchGestures } from '@/lib/game-engine';
 import {
@@ -35,14 +36,16 @@ interface Track {
 }
 
 /**
- * Capa táctil sobre el canvas: traduce gestos (`swipe`, `drag-steps`, `joystick`) a
+ * Capa táctil a pantalla completa: traduce gestos (`swipe`, `drag-steps`, `joystick`) a
  * `KeyboardEvent` sintéticos en `window`, que es lo que leen los motores. Se coloca dentro de
- * `.crt-screen`. Es solo de puntero (`aria-hidden`): el teclado sigue siendo la alternativa completa.
+ * `.crt-screen`; el HUD y los overlays van por encima. Es solo de puntero (`aria-hidden`): el teclado sigue siendo la alternativa completa.
  * Con `disabled` (pausa / fin) no emite nada, suelta lo mantenido y deja pasar los clics al overlay.
- * El esquema `pointer` no usa esta capa (el motor lee los pointer events del canvas).
+ * En el esquema `pointer` el motor lee los pointer events del canvas, tapado por la capa: esta
+ * emite `canvasPointer` para que se le reenvíen.
  * @example
  * ```html
- * <app-touch-surface [gestures]="definition().touchGestures" [disabled]="paused() || over()" />
+ * <app-touch-surface [gestures]="definition().touchGestures" [disabled]="paused() || over()"
+ *   (canvasPointer)="canvas.forwardPointer($event)" />
  * ```
  */
 @Component({
@@ -73,6 +76,10 @@ export class TouchSurfaceComponent {
   /** Capa inactiva (pausa / fin de partida). */
   readonly disabled = input(false);
 
+  // ========== Outputs ==========
+  /** `pointerdown`/`pointermove` a reenviar al canvas (solo esquema `pointer`). */
+  readonly canvasPointer = output<PointerEvent>();
+
   // ========== State ==========
   /** `true` mientras se emite un ángulo de apuntado (para soltarlo una sola vez). */
   private aiming = false;
@@ -99,6 +106,10 @@ export class TouchSurfaceComponent {
   protected onDown(e: PointerEvent): void {
     if (this.disabled()) return;
     const g = this.gestures();
+    if (g.scheme === 'pointer') {
+      this.canvasPointer.emit(e);
+      return;
+    }
     const role = this.roleFor(g);
     if (!role) return;
     const el = this.host.nativeElement;
@@ -122,9 +133,14 @@ export class TouchSurfaceComponent {
 
   /** Movimiento de un gesto en curso. */
   protected onMove(e: PointerEvent): void {
-    const track = this.tracks.get(e.pointerId);
-    if (!track || this.disabled()) return;
+    if (this.disabled()) return;
     const g = this.gestures();
+    if (g.scheme === 'pointer') {
+      this.canvasPointer.emit(e);
+      return;
+    }
+    const track = this.tracks.get(e.pointerId);
+    if (!track) return;
     if (g.scheme === 'swipe') this.moveSwipe(g, track, e);
     else if (g.scheme === 'drag-steps') this.moveDrag(g, track, e);
     else if (g.scheme === 'joystick') {

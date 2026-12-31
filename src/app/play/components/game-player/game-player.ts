@@ -162,10 +162,6 @@ export class GamePlayerComponent {
   protected readonly liveOptions = computed(() =>
     this.options().filter((o) => o.appliesOn === 'live'),
   );
-  /** Capa de gestos: solo con puntero táctil y si el motor no lee pointer events por su cuenta. */
-  protected readonly showTouchSurface = computed(
-    () => this.coarsePointer.coarse() && this.definition().touchGestures.scheme !== 'pointer',
-  );
   protected readonly paused = computed(() => this.snap().status === 'paused');
   protected readonly portrait = computed(() => this.definition().height > this.definition().width);
   /** Orientación a bloquear: la preferida del juego (`orientation` del registro). */

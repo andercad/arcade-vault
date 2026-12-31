@@ -96,6 +96,25 @@ export class GameCanvasComponent implements GameControl {
   }
 
   /**
+   * Repite en el canvas un evento de puntero recibido por otro elemento (la capa táctil lo tapa),
+   * para los motores que leen sus pointer events. No burbujea.
+   */
+  forwardPointer(e: PointerEvent): void {
+    const { type, clientX, clientY, pointerId, pointerType, isPrimary, button, buttons } = e;
+    this.canvas().nativeElement.dispatchEvent(
+      new PointerEvent(type, {
+        clientX,
+        clientY,
+        pointerId,
+        pointerType,
+        isPrimary,
+        button,
+        buttons,
+      }),
+    );
+  }
+
+  /**
    *
    */
   setOption(key: string, value: string): void {
