@@ -365,11 +365,39 @@ describe('TouchSurfaceComponent', () => {
     expect(s.host.classList.contains('is-disabled')).toBe(true);
   });
 
-  it('esquema pointer: la capa no hace nada', () => {
-    const s = setup({ scheme: 'pointer' });
+  describe('pointer', () => {
+    function forwarding(disabled = false) {
+      const s = setup({ scheme: 'pointer' }, disabled);
+      const forwarded: string[] = [];
+      s.fixture.componentInstance.canvasPointer.subscribe((e) =>
+        forwarded.push(`${e.type}:${e.clientX}`),
+      );
+      return { ...s, forwarded };
+    }
+
+    it('reenvía pointerdown y pointermove al canvas, sin teclas', () => {
+      const s = forwarding();
+      s.down(1, 100, 100);
+      s.move(1, 200, 100);
+      s.up(1, 200, 100);
+      expect(s.forwarded).toEqual(['pointerdown:100', 'pointermove:200']);
+      expect(log).toEqual([]);
+    });
+
+    it('disabled: no reenvía', () => {
+      const s = forwarding(true);
+      s.down(1, 100, 100);
+      s.move(1, 200, 100);
+      expect(s.forwarded).toEqual([]);
+    });
+  });
+
+  it('los esquemas de teclas no reenvían al canvas', () => {
+    const s = setup(SWIPE);
+    const forwarded: PointerEvent[] = [];
+    s.fixture.componentInstance.canvasPointer.subscribe((e) => forwarded.push(e));
     s.down(1, 100, 100);
     s.move(1, 200, 100);
-    s.up(1, 200, 100);
-    expect(log).toEqual([]);
+    expect(forwarded).toEqual([]);
   });
 });

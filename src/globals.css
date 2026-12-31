@@ -1766,7 +1766,12 @@ html:has(.av-player) {
     margin: 6px auto 0;
     padding: 0;
   }
+  /* Por encima de la capa de gestos y de «PREPÁRATE» (pantalla completa): solo los botones
+     reciben toques; el resto del HUD los deja pasar */
   .player-hud {
+    position: relative;
+    z-index: 7;
+    pointer-events: none;
     flex-wrap: nowrap;
     align-items: stretch;
     gap: 6px;
@@ -1778,6 +1783,7 @@ html:has(.av-player) {
   }
   .hud-actions {
     flex: 0 0 auto;
+    pointer-events: auto;
   }
   .hud-stats {
     gap: 6px;
@@ -1835,6 +1841,31 @@ html:has(.av-player) {
   }
 }
 
+/* Táctil: toda la pantalla responde a gestos, así que el borde del área de juego ha de verse.
+   Marco en el canvas (outline: no altera las coordenadas de puntero) y exterior más claro que
+   el negro del juego. El padding evita que `overflow: hidden` recorte el marco. */
+@media (pointer: coarse) {
+  body:has(.av-player) {
+    background: var(--bg-2);
+  }
+  .crt-screen {
+    padding: 2px;
+    background: transparent;
+  }
+  .game-canvas {
+    outline: 2px solid var(--cyan);
+  }
+  .crt {
+    --game-h: max(160px, min(1100px, calc(100svh - 70px)));
+  }
+  .av-player:fullscreen {
+    background: var(--bg-2);
+  }
+  .av-player:fullscreen .crt {
+    --game-h: max(160px, calc(100svh - 64px));
+  }
+}
+
 /* Móvil estrecho (≤360 px): HUD aún más compacto para que quepa en una línea sin solaparse */
 @media (pointer: coarse) and (max-width: 360px) {
   .hud-stats {
@@ -1866,12 +1897,10 @@ html:has(.av-player) {
   .player-hud {
     position: absolute;
     inset: 0 0 auto 0;
-    z-index: 6;
     margin: 0;
     padding: 4px 6px;
     border: 0;
     background: transparent;
-    pointer-events: none; /* solo los botones reciben toques */
     align-items: flex-start;
   }
   .hud-stats {
@@ -1898,9 +1927,6 @@ html:has(.av-player) {
     font-size: 11px;
     letter-spacing: -0.02em;
   }
-  .hud-actions {
-    pointer-events: auto;
-  }
   .hud-actions .btn {
     max-width: none;
     padding: 12px 18px;
@@ -1909,7 +1935,7 @@ html:has(.av-player) {
   }
   .crt,
   .av-player:fullscreen .crt {
-    --game-h: max(160px, calc(100svh - 8px));
+    --game-h: max(160px, calc(100svh - 12px));
     margin: 4px auto;
   }
 }
