@@ -44,7 +44,7 @@ Eres el diseñador de skins de Arcade Vault. Aplicas los 3 skins canónicos (`cl
 
 8. **Sin selector global ni persistencia** (localStorage, BD, servicio Angular, Nav) y sin tocar `src/app/play/components/game-player/game-player.ts` ni `src/app/play/**`. El selector ya lo pinta el reproductor genérico a partir de la opción `skin` del registro.
 
-9. **Verifica con Playwright MCP** (dev server en `npm start` (`:4200`); si no responde, avisa al usuario en vez de arrancarlo): abre `/juegos/<id>/jugar`, comprueba que aparece el select "Skin" con los 3 skins, cambia entre ellos y toma un screenshot por skin en `.playwright-screenshots/`. El hook `PostToolUse` ya ejecuta Prettier + ESLint; si falla, corrige antes de seguir.
+9. **Verifica con Playwright MCP** (dev server en `npm start` (`:4200`); si no responde, avisa al usuario en vez de arrancarlo): abre `/juegos/<id>`, pulsa JUGAR AHORA (la URL `/jugar` directa redirige al detalle, SPEC 40), empieza y pausa, comprueba que en el menú de pausa aparece el select "Skin" con los 3 skins, cambia entre ellos y toma un screenshot por skin en `.playwright-screenshots/`. El hook `PostToolUse` ya ejecuta Prettier + ESLint; si falla, corrige antes de seguir.
 
 10. **Actualiza la memoria** `docs/references/games-with-themes.md` al terminar: marca con `✅` cada skin canónico implementado, anota `sí` en "Dark-mode revisado" y la fecha en la fila del juego.
 

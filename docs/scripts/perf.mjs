@@ -1,26 +1,26 @@
 // Mide FPS y JS/frame de cada juego y skin con CPU x1 y x6 (SPEC 14).
 // Uso: con `npm start` activo (o un build servido con PORT + PERF_URL), `npm run perf`. URL base: PERF_URL; PERF_GAMES=a,b limita juegos; PERF_HEADLESS=1 sin ventana.
 // PERF_BYPASS: token de Protection Bypass for Automation de Vercel (staging, SPEC 27); nunca en el repo.
-import { chromium } from "playwright";
+import { chromium } from 'playwright';
 
-const BASE = process.env.PERF_URL ?? "http://localhost:4200";
+const BASE = process.env.PERF_URL ?? 'http://localhost:4200';
 // Con token, las peticiones llevan las cabeceras de bypass y Vercel deja una cookie para el resto de la sesión.
 const EXTRA_HEADERS = process.env.PERF_BYPASS
   ? {
-      "x-vercel-protection-bypass": process.env.PERF_BYPASS,
-      "x-vercel-set-bypass-cookie": "true",
+      'x-vercel-protection-bypass': process.env.PERF_BYPASS,
+      'x-vercel-set-bypass-cookie': 'true',
     }
   : undefined;
-const GAMES = process.env.PERF_GAMES?.split(",") ?? [
-  "asteroids",
-  "tetris",
-  "arkanoid",
-  "snake",
-  "frogger",
+const GAMES = process.env.PERF_GAMES?.split(',') ?? [
+  'asteroids',
+  'tetris',
+  'arkanoid',
+  'snake',
+  'frogger',
 ];
 // Teclas que mantienen viva la partida (Snake muere solo contra la pared).
 const KEEP_ALIVE = {
-  snake: ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"],
+  snake: ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'],
 };
 const RATES = [1, 6];
 const MIN_FPS = 58;
@@ -48,17 +48,15 @@ const INIT = () => {
 
 // Si salió el modal de fin de partida, reinicia: el modal con blur falsea el FPS.
 async function ensurePlaying(page) {
-  const again = page.getByRole("button", { name: "JUGAR DE NUEVO" });
+  const again = page.getByRole('button', { name: 'JUGAR DE NUEVO' });
   if (await again.isVisible()) await again.click();
 }
 
 async function measure(page, cdp, rate, keys) {
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate });
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate });
   await ensurePlaying(page);
   let k = 0;
-  const turn = keys
-    ? setInterval(() => page.keyboard.press(keys[k++ % keys.length]), 500)
-    : null;
+  const turn = keys ? setInterval(() => page.keyboard.press(keys[k++ % keys.length]), 500) : null;
   await page.waitForTimeout(WARMUP_MS);
   await page.evaluate(() => {
     window.__perf.frames = 0;
@@ -79,12 +77,8 @@ async function measure(page, cdp, rate, keys) {
 
 const browser = await chromium.launch({
   // Con ventana por defecto: el headless pinta por software y no es representativo.
-  headless: process.env.PERF_HEADLESS === "1",
-  args: [
-    "--enable-gpu-rasterization",
-    "--ignore-gpu-blocklist",
-    "--enable-zero-copy",
-  ],
+  headless: process.env.PERF_HEADLESS === '1',
+  args: ['--enable-gpu-rasterization', '--ignore-gpu-blocklist', '--enable-zero-copy'],
 });
 const rows = [];
 let failed = false;
@@ -97,19 +91,24 @@ for (const game of GAMES) {
   const page = await context.newPage();
   await page.addInitScript(INIT);
   const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const cdp = await context.newCDPSession(page);
 
-  await page.goto(`${BASE}/juegos/${game}/jugar`, { waitUntil: "networkidle" });
-  const select = page.locator(".player-hud select").first();
+  // Al reproductor solo se entra con JUGAR (SPEC 40); las skins están en el menú de pausa.
+  await page.goto(`${BASE}/juegos/${game}`, { waitUntil: 'networkidle' });
+  await page.getByRole('link', { name: 'JUGAR AHORA' }).click();
+  await page.locator('.start-overlay').click();
+  await page.keyboard.press('p');
+  const select = page.locator('.pause-menu select').first();
   await select.waitFor();
-  const skins = await select
-    .locator("option")
-    .evaluateAll((os) => os.map((o) => o.value));
+  const skins = await select.locator('option').evaluateAll((os) => os.map((o) => o.value));
 
   for (const skin of skins) {
+    const paused = page.locator('.pause-menu');
+    if (!(await paused.isVisible())) await page.keyboard.press('p');
     await select.selectOption(skin);
+    await paused.getByRole('button', { name: 'REANUDAR' }).click();
     const row = { game, skin };
     for (const rate of RATES) {
       let m = await measure(page, cdp, rate, KEEP_ALIVE[game]);
@@ -122,7 +121,7 @@ for (const game of GAMES) {
       row[`js${rate}`] = m.js.toFixed(2);
       if (rate === 6 && m.fps < MIN_FPS) {
         failed = true;
-        row.fail = "<58";
+        row.fail = '<58';
       }
     }
     rows.push(row);
@@ -140,12 +139,12 @@ console.table(
   rows.map((r) => ({
     juego: r.game,
     skin: r.skin,
-    "FPS x1": r.fps1,
-    "JS/frame x1 (ms)": r.js1,
-    "FPS x6": r.fps6,
-    "JS/frame x6 (ms)": r.js6,
+    'FPS x1': r.fps1,
+    'JS/frame x1 (ms)': r.js1,
+    'FPS x6': r.fps6,
+    'JS/frame x6 (ms)': r.js6,
     intentos: r.tries ?? 1,
-    "": r.fail ?? "ok",
+    '': r.fail ?? 'ok',
   })),
 );
 process.exit(failed ? 1 : 0);

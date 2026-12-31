@@ -5,7 +5,7 @@
 } @else if (game.error()) {
   <app-data-error />
 } @else if (game.value(); as g) {
-  <app-game-player [game]="g" />
+  <app-game-player #player [game]="g" />
 } @else {
   <app-not-found />
 }

@@ -1504,6 +1504,10 @@ a {
 }
 
 /* ===== player ===== */
+/* Sin pellizco ni doble toque mientras se juega (SPEC 40); el menú de pausa sigue desplazándose. */
+html:has(.av-player) {
+  touch-action: pan-x pan-y;
+}
 .av-player {
   max-width: 1100px;
   margin: 32px auto;

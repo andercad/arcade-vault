@@ -80,7 +80,7 @@
 }
 .pause-menu > :first-child,
 .pause-menu > .player-option,
-.pause-menu > a {
+.pause-menu > .pause-exit {
   grid-column: 1 / -1;
 }
 .pause-menu .player-option {
