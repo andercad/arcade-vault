@@ -15,7 +15,7 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationStart, Router, RouterLink } from '@angular/router';
+import { GuardsCheckEnd, Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
 import type { GameOption, GameSnapshot } from '@/lib/game-engine';
 import { getGameDefinition } from '@/lib/game-registry';
@@ -28,9 +28,15 @@ import {
   ScoresService,
   SessionService,
 } from '@shared/services';
-import { isNetworkError, uuidV4 } from '@shared/utils';
+import { isNetworkError, isPlayerUrl, uuidV4 } from '@shared/utils';
 import { GameCanvasComponent, type GameControl } from '../game-canvas/game-canvas';
-import { CoarsePointerService, FullscreenService, type LockOrientation } from '@play/services';
+import {
+  CoarsePointerService,
+  FullscreenService,
+  PlayNavigation,
+  ZoomLock,
+  type LockOrientation,
+} from '@play/services';
 import { ControlsHelpComponent } from '../controls-help/controls-help';
 import { TouchSurfaceComponent } from '../touch-surface/touch-surface';
 
@@ -52,7 +58,8 @@ const INITIAL_SNAPSHOT: GameSnapshot = { score: 0, status: 'playing', hud: [] };
  * Reproductor de un juego (en táctil, a pantalla completa y sin botón para ello): HUD del adaptador
  * con un único botón PAUSA/REANUDAR y, en la pausa, un menú común a escritorio y táctil (REANUDAR,
  * opciones `live`, CONTROLES, FIN, SALIR; `P`/`Esc` los gestiona el motor), menú de fin y gestos
- * táctiles. Con sesión guarda la puntuación una vez por partida (SPEC 18/26: el servidor pone
+ * táctiles. Mientras vive no hay zoom; el atrás del navegador y, en táctil, perder la pantalla
+ * completa abren la pausa (SPEC 40). Con sesión guarda la puntuación una vez por partida (SPEC 18/26: el servidor pone
  * el nombre); sin red, o como invitado, queda en la cola hasta que haya red y sesión (SPEC 32).
  * @example
  * ```html
@@ -87,6 +94,8 @@ export class GamePlayerComponent {
   private readonly fullscreen = inject(FullscreenService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
+  private readonly playNavigation = inject(PlayNavigation);
+  private readonly zoomLock = inject(ZoomLock);
   private readonly canvas = viewChild.required<GameControl>('canvas');
   private readonly controlsHelp = viewChild<ControlsHelpComponent>('help');
   private readonly resumeButton = viewChild<ElementRef<HTMLElement>>('resume');
@@ -98,6 +107,10 @@ export class GamePlayerComponent {
   protected readonly finished = signal<FinishedGame | null>(null);
   /** La pausa la puso la ayuda (y solo entonces la reanuda al cerrarse). */
   private pausedByHelp = false;
+  /** Se perdió la pantalla completa (o no se llegó a entrar): al reanudar hay que volver a ella. */
+  private needsFullscreen = false;
+  /** Arranque vigente: uno posterior, el atrás o la destrucción anulan los que esperan. */
+  private startAttempt = 0;
   /**
    * Último snapshot del motor (solo cambia cuando lo emite). Estado limpio con cada juego nuevo,
    * porque el componente se reutiliza si solo cambia el id; al salir de la ruta Angular lo destruye.
@@ -164,15 +177,30 @@ export class GamePlayerComponent {
   // ========== Lifecycle ==========
   constructor() {
     // Al salir se vuelve a vertical antes de quitar el DOM (cuando ya se ha soltado el bloqueo de
-    // orientación): `NavigationStart` cubre SALIR, los enlaces y el atrás del sistema; `onDestroy`
-    // queda como respaldo (`exit` es idempotente).
+    // orientación). Solo si los guards dejan salir del reproductor: ni un atrás anulado ni la
+    // navegación con la que el router restaura el historial deben girar la pantalla. `onDestroy` queda como respaldo (`exit` es idempotente).
     this.router.events
       .pipe(
-        filter((e) => e instanceof NavigationStart),
+        filter(
+          (e) =>
+            e instanceof GuardsCheckEnd && e.shouldActivate && !isPlayerUrl(e.urlAfterRedirects),
+        ),
         takeUntilDestroyed(),
       )
       .subscribe(() => void this.fullscreen.exit());
-    this.destroyRef.onDestroy(() => void this.fullscreen.exit());
+    this.destroyRef.onDestroy(() => {
+      this.startAttempt++;
+      void this.fullscreen.exit();
+    });
+    this.destroyRef.onDestroy(this.zoomLock.lock());
+    // Táctil: si se sale de la pantalla completa (gesto del sistema), la partida no sigue.
+    let wasActive = false;
+    effect(() => {
+      const active = this.fullscreen.active();
+      const lost = wasActive && !active;
+      wasActive = active;
+      if (lost) untracked(() => this.onFullscreenLost());
+    });
     // Táctil: siempre a pantalla completa (se reintenta en cada toque si se sale de ella).
     effect((onCleanup) => {
       if (!this.coarsePointer.coarse() || !this.fullscreen.supported()) return;
@@ -202,6 +230,16 @@ export class GamePlayerComponent {
   }
 
   // ========== Public methods ==========
+  /** Atrás del navegador durante la partida: abre la pausa; con el modal de fin no hace nada. */
+  handleBack(): void {
+    if (this.over()) return;
+    if (this.waiting()) {
+      this.waiting.set(false);
+      this.needsFullscreen = true;
+    }
+    this.hold();
+  }
+
   protected formatScore(n: number): string {
     return n.toLocaleString('es-ES');
   }
@@ -210,15 +248,17 @@ export class GamePlayerComponent {
   protected async begin(): Promise<void> {
     if (!this.waiting()) return;
     this.waiting.set(false);
-    if (this.coarsePointer.coarse() && this.fullscreen.supported() && !this.fullscreen.active()) {
-      await this.fullscreen.enter(this.playerEl().nativeElement, this.orientation());
-      await new Promise((r) => setTimeout(r, 700)); // deja terminar el giro de pantalla
-    }
-    this.canvas().resume();
+    await this.start();
+  }
+
+  /** REANUDAR: inmediato, salvo que haya que recuperar la pantalla completa. */
+  protected async resume(): Promise<void> {
+    if (this.needsFullscreen) await this.start();
+    else this.canvas().resume();
   }
 
   protected togglePause(): void {
-    if (this.paused()) this.canvas().resume();
+    if (this.paused()) void this.resume();
     else this.canvas().pause();
   }
 
@@ -291,7 +331,36 @@ export class GamePlayerComponent {
     select.blur(); // flechas y Espacio no deben cambiar el selector
   }
 
+  /** Salir de la partida (botón SALIR de la pausa). */
+  protected leave(): void {
+    this.playNavigation.leave(this.game().id);
+  }
+
   // ========== Private methods ==========
+  /** En táctil entra a pantalla completa si falta y, ya asentada, pone la partida en marcha. */
+  private async start(): Promise<void> {
+    const attempt = ++this.startAttempt;
+    this.needsFullscreen = false;
+    if (this.coarsePointer.coarse() && this.fullscreen.supported() && !this.fullscreen.active()) {
+      await this.fullscreen.enter(this.playerEl().nativeElement, this.orientation());
+      await new Promise((r) => setTimeout(r, 700)); // deja terminar el giro de pantalla
+    }
+    if (attempt === this.startAttempt) this.canvas().resume();
+  }
+
+  /** Pausa que no deshace nadie más: anula arranques pendientes y la reanudación de la ayuda. */
+  private hold(): void {
+    this.startAttempt++;
+    this.pausedByHelp = false;
+    this.canvas().pause();
+  }
+
+  private onFullscreenLost(): void {
+    if (!this.coarsePointer.coarse() || this.over() || this.waiting()) return;
+    this.needsFullscreen = true;
+    this.hold();
+  }
+
   private async enqueue(finished: FinishedGame): Promise<void> {
     const stored = await this.scoreQueue.add(finished);
     this.settle(finished, stored ? 'queued' : 'offline');

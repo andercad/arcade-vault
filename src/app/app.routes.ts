@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from '@auth/guards';
+import { playEntryGuard, playExitGuard } from '@play/guards';
 
 /** Título por defecto, el mismo que `metadata.title` de Next. */
 const TITLE = 'Arcade Vault';
@@ -14,6 +15,8 @@ export const routes: Routes = [
   {
     path: 'juegos/:id/jugar',
     title: TITLE,
+    canActivate: [playEntryGuard],
+    canDeactivate: [playExitGuard],
     loadComponent: () => import('@play/pages/play-page/play-page'),
   },
   {

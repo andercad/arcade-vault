@@ -39,7 +39,7 @@ Eres el especialista móvil de Arcade Vault. Haces que **un juego** se vea bien 
 
 8. **Fuera de alcance (SPEC 33):** autorepetición, háptica, sensibilidad configurable, Gamepad API, esquemas nuevos (requieren spec), layout apaisado dedicado (solo que no desborde), cambios en BD.
 
-9. **Verifica con Playwright MCP** (dev server ya en `npm start` (`:4200`); si no responde, avisa al usuario en vez de arrancarlo). Para emular móvil usa `browser_run_code_unsafe` creando un contexto con `hasTouch: true`, `isMobile: true`, viewport 390×844 (o `browser_resize` + comprobación de `matchMedia('(pointer: coarse)')`). Comprueba en `/juegos/<id>/jugar`:
+9. **Verifica con Playwright MCP** (dev server ya en `npm start` (`:4200`); si no responde, avisa al usuario en vez de arrancarlo). Para emular móvil usa `browser_run_code_unsafe` creando un contexto con `hasTouch: true`, `isMobile: true`, viewport 390×844 (o `browser_resize` + comprobación de `matchMedia('(pointer: coarse)')`). Abre `/juegos/<id>` y pulsa JUGAR AHORA (la URL `/jugar` directa redirige al detalle, SPEC 40) y comprueba en el reproductor:
    - Móvil: sin botones de mando al pie, sin scroll vertical ni horizontal (`document.documentElement.scrollHeight/Width` vs viewport), cada gesto actúa en el juego, al soltar no queda tecla pegada, gestos inertes en pausa y con modal de fin, CONTROLES abre la ayuda del juego.
    - Escritorio (`pointer: fine`): sin capa táctil y teclado igual que antes.
    - Horizontal (844×390): nada desborda horizontalmente.

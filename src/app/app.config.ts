@@ -7,7 +7,7 @@ import {
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
 import { provideClientHydration } from '@angular/platform-browser';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { provideRouter, withComponentInputBinding, withRouterConfig } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
 import {
   DataPrefetchService,
@@ -20,7 +20,13 @@ import { routes } from './app.routes';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes, withComponentInputBinding()),
+    // `computed`: al anular el atrás (SPEC 40) se restaura la posición del historial; con el valor
+    // por defecto, cada atrás anulado sobrescribiría una entrada.
+    provideRouter(
+      routes,
+      withComponentInputBinding(),
+      withRouterConfig({ canceledNavigationResolution: 'computed' }),
+    ),
     provideHttpClient(),
     provideClientHydration(),
     // Antes que el resto: `beforeinstallprompt` puede llegar pronto (SPEC 39).

@@ -1,5 +1,6 @@
 import { Component, input } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import type { Game } from '@/lib/games';
@@ -10,6 +11,7 @@ import PlayPageComponent from './play-page';
 @Component({ selector: 'app-game-player', template: '' })
 class GamePlayerStub {
   readonly game = input.required<Game>();
+  readonly handleBack = vi.fn();
 }
 
 describe('PlayPageComponent', () => {
@@ -69,6 +71,26 @@ describe('PlayPageComponent', () => {
     getGame = () => of({ id: 'tetris', title: 'TETRIS' } as Game);
     const el = await render('tetris');
     expect(el.querySelector('app-game-player')).toBeTruthy();
+  });
+
+  it('atrás con partida: lo retiene y delega en el reproductor', async () => {
+    getGame = () => of({ id: 'tetris', title: 'TETRIS' } as Game);
+    const fixture = TestBed.createComponent(PlayPageComponent);
+    fixture.componentRef.setInput('id', 'tetris');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.blockBack()).toBe(true);
+    const player = fixture.debugElement.query(By.directive(GamePlayerStub))
+      .componentInstance as GamePlayerStub;
+    expect(player.handleBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('atrás sin partida (id desconocido): no lo retiene', () => {
+    const fixture = TestBed.createComponent(PlayPageComponent);
+    fixture.componentRef.setInput('id', 'xxx');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.blockBack()).toBe(false);
   });
 
   it('404 del endpoint (null) → no encontrado', async () => {
